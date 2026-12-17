@@ -218,7 +218,19 @@ def show_create(request):
         messages.error(request, "Create or activate a season before adding a show."); return redirect("show_list")
     form = ShowForm(request.POST or None)
     if form.is_valid():
-        obj = form.save(commit=False); obj.team = team; obj.season = season; obj.save(); _sync_show_calendar(obj)
+        with transaction.atomic():
+            obj = form.save(commit=False)
+            obj.team = team
+            obj.season = season
+            obj.save()
+            ShowClass.objects.bulk_create([
+                ShowClass(
+                    show=obj, season_class=item, name=item.name, discipline=item.discipline,
+                    class_number=item.class_code, sort_order=item.sort_order,
+                )
+                for item in season.season_classes.filter(active=True)
+            ])
+            _sync_show_calendar(obj)
         messages.success(request, "Show added and synced to the calendar."); return redirect("show_detail", pk=obj.pk)
     return render(request, "portal/form.html", {"form": form, "title": "Add show", "eyebrow": "COMPETITION"})
 

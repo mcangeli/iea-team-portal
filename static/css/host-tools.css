@@ -1,0 +1,39 @@
+.host-heading {padding:1.4rem 0;overflow-wrap:anywhere}
+.host-heading h1 {font-size:clamp(1.8rem,4vw,3rem);line-height:1.1;margin:.35rem 0}
+.host-heading p {margin:.5rem 0 1rem}
+.host-primary,.host-links {display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0}
+.host-more {padding:1rem 0;border-top:1px solid #87978e66}
+.host-more summary {cursor:pointer;font-weight:700}
+main .host-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem}
+.host-field {display:grid;align-content:start;gap:.4rem}
+.host-field label,.host-options legend {font-weight:700}
+.host-field :is(input,textarea) {width:100%;box-sizing:border-box;min-width:0;padding:.75rem;border:1px solid #82958d;border-radius:.5rem;font:inherit}
+.host-fields .actions,.host-options {grid-column:1/-1}
+.host-options {min-width:0;border:0;padding:0;margin:1rem 0}
+.host-options div[id] {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.5rem;margin-top:.6rem}
+.host-options div label {display:flex;align-items:center;gap:.6rem;padding:.7rem;border:1px solid #899d9266;border-radius:.5rem}
+.host-options input[type=checkbox] {width:1.15rem;height:1.15rem;flex:none}
+main .show-hero {display:grid;grid-template-columns:auto minmax(0,1fr);gap:1rem}
+.show-hero > div:nth-child(3) {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.5rem;max-width:none}
+.show-hero .show-hero-copy {overflow-wrap:anywhere}
+@media(max-width:700px) {
+ main .host-fields,main .show-hero {grid-template-columns:minmax(0,1fr)}
+ .host-primary .btn {width:100%;white-space:normal}
+ .host-links .btn {white-space:normal}
+}
+.host-heading + .callout {display:grid;gap:.5rem;padding:1rem;border-left:3px solid #a58952}
+main .show-hero > .actions.mobile-sticky-actions {position:static;background:transparent;box-shadow:none;padding:0;grid-column:1/-1;display:flex;flex-wrap:wrap}
+main .show-hero > .actions .btn {background:#fff;color:#103344;border-color:#fff;flex:0 1 auto;min-width:0}
+@media(max-width:700px) {
+ main .show-hero > .actions.mobile-sticky-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ main .show-hero > .actions .btn {white-space:normal;width:100%;padding:.55rem}
+}
+@media print {
+ #print-grid .use-grid thead tr:nth-child(2) th:nth-child(2) {width:7%}
+ #print-grid .use-grid :is(td,th) {line-height:1.15;padding:2px;font-size:9pt}
+ #print-grid .use-grid tr {height:auto}
+ #print-grid h1,#print-grid h2 {font-size:16pt;margin:0 0 5pt}
+ #print-grid p {margin:3pt 0;font:10pt/1.3 Arial;break-inside:avoid}
+ #print-grid .print-sheet {margin:0}
+ #print-grid .use-grid th {position:static}
+}

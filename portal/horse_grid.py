@@ -92,7 +92,13 @@ def horse_grid(request, show_pk):
         column.scheduled = totals[column.pk]["X"]
         column.alternates = totals[column.pk]["A"]
         column.shortage = column.demand - column.scheduled
+    print_groups = []
+    for start in range(0, len(classes), 8):
+        columns = slice(start, start + 8)
+        chunk = [(a, cells[columns], x, alt, total) for a, cells, x, alt, total in rows]
+        print_groups.append((classes[columns], chunk))
     return render(request, "portal/horse_grid.html", {
+        "print_groups": print_groups, "can_manage": settings is not None,
         "show": show, "classes": classes, "rows": rows, "settings_form": settings,
         "requests": show.team_requests.order_by("-submitted"),
     })

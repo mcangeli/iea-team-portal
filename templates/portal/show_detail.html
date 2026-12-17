@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}{{ show.name }}{% endblock %}
 {% block content %}
+{% load static %}<link rel="stylesheet" href="{% static 'css/host-tools.css' %}">
 <nav class="page-back-nav" aria-label="Back navigation">
   <a href="{% url 'show_list' %}">← Back to Shows</a>
 </nav>

@@ -1,18 +1,22 @@
 {% extends 'base.html' %}
 {% block title %}{{ show.name }} · Host Show Operations{% endblock %}
 {% block content %}
+{% load static %}<link rel="stylesheet" href="{% static 'css/host-tools.css' %}">
 <nav class="page-back-nav" aria-label="Back navigation"><a href="{% url 'show_detail' show.pk %}">← Back to {{ show.name }}</a></nav>
 
-<section class="page-intro">
+<section class="host-heading">
   <div>
-    <div class="eyebrow">SHOW HOST OPERATIONS</div>
-    <h1>Host Show Workspace</h1>
-    <p>{{ show.name }} · {{ show.show_date|date:"F j, Y" }}{% if show.venue %} · {{ show.venue }}{% endif %}</p>
+    <div class="eyebrow">Host Show Workspace</div>
+    <h1>{{ show.name }}</h1>
+    <p>{{ show.show_date|date:"F j, Y" }}{% if show.venue %} · {{ show.venue }}{% endif %}</p>
   </div>
-  <div class="actions">
+  <div class="host-primary">
     {% if can_manage_host_show %}<a class="btn" href="{% url 'visiting_entries' show.pk %}">Visiting rider entries</a>
     <a class="btn" href="{% url 'horse_grid' show.pk %}">Horse grid &amp; team requests</a>{% endif %}
     <a class="btn" href="{% url 'host_command_center' show.pk %}">Show-Day Command Center</a>
+  </div>
+  <details class="host-more"><summary>Host setup, staffing and show tools</summary>
+  <div class="host-links">
     {% if can_manage_host_show %}<a class="btn secondary" href="{% url 'host_show_edit' show.pk %}">{% if operations %}Edit Host Plan{% else %}Set Up Host Plan{% endif %}</a><a class="btn secondary" href="{% url 'host_family_publication_edit' show.pk %}">Publish Family Show Info</a>{% endif %}
     {% if can_manage %}<a class="btn secondary" href="{% url 'show_manager_add' show.pk %}">Assign Show Manager</a>{% endif %}
     {% if can_manage_host_show %}<a class="btn secondary" href="{% url 'host_staff_add' show.pk %}">Add Show Personnel</a>{% endif %}
@@ -20,7 +24,7 @@
     <a class="btn secondary" href="{% url 'show_courses' show.pk %}">Courses</a>
     <a class="btn secondary" href="{% url 'show_schedule' show.pk %}">Schedule</a>
     <a class="btn secondary" href="{% url 'show_day_dashboard' show.pk %}">Team Show Day</a>
-  </div>
+  </div></details>
 </section>
 
 {% if is_closed_host_show %}

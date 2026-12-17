@@ -19,7 +19,10 @@ class RegistrationForm(forms.ModelForm):
     def __init__(self, *args, show, **kwargs):
         super().__init__(*args, **kwargs)
         self.show = show
-        self.fields["classes"].queryset = show.classes.all()
+        self.fields["classes"].queryset = show.classes.select_related("season_class")
+        self.fields["classes"].label_from_instance = lambda c: " · ".join(
+            part for part in (c.class_number, c.display_name) if part
+        )
 
     def clean_iea_number(self):
         number = self.cleaned_data["iea_number"].strip().upper()

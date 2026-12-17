@@ -1,16 +1,25 @@
 {% extends "base.html" %}
 {% block content %}
+{% load static %}<link rel="stylesheet" href="{% static 'css/host-tools.css' %}">
 <a href="{% url 'host_show_workspace' show.pk %}">Back to host workspace</a>
-<h1>{{ show.name }} · Visiting rider entries</h1>
-<form method="post">{% csrf_token %}
-{{ form.as_p }}
-<button class="btn">Save rider entries</button>
+<header class="host-heading"><div class="eyebrow">{{ show.name }}</div><h1>Visiting rider entries</h1></header>
+<form method="post" class="content-section host-fields">{% csrf_token %}
+{{ form.non_field_errors }}
+{% for field in form.visible_fields %}
+{% if field.name == "classes" %}
+<fieldset class="host-options"><legend>Classes</legend>
+{% if classes %}{{ field }}{% else %}<p>No classes offered yet. <a href="{% url 'show_class_create' show.pk %}">Add a show class</a></p>{% endif %}
+{{ field.errors }}</fieldset>
+{% else %}<div class="host-field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}
+{% endfor %}
+<div class="actions"><button class="btn">Save rider entries</button>
+{% if form.instance.pk %}<a href="{% url 'visiting_entries' show.pk %}">Cancel edit</a>{% endif %}</div>
 </form>
-<h2>Visiting riders ({{ headcount }} entered)</h2>
+<section class="content-section"><h2>Visiting riders ({{ headcount }} entered)</h2>
 <ul>{% for rider in riders %}
 <li><a href="{% url 'edit_visiting_entry' show.pk rider.pk %}">{{ rider.rider_name }}</a> · {{ rider.barn }} · {{ rider.team_name }}
 {% for class in rider.classes.all %} · {{ class.display_name }}{% endfor %}</li>
 {% empty %}<li>No visiting riders registered.</li>{% endfor %}</ul>
-<h2>Visiting rides by class</h2>
+</section><section class="content-section"><h2>Visiting rides by class</h2>
 <ul>{% for class in classes %}<li>{{ class.display_name }} · {{ class.ride_count }}</li>{% endfor %}</ul>
-{% endblock %}
+</section>{% endblock %}

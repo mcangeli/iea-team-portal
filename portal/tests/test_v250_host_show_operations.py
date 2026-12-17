@@ -318,3 +318,19 @@ class V250HostShowOperationsTests(TestCase):
         publication.save()
         self.assertEqual(self.client.post(url, data).status_code, 404)
         self.assertEqual(self.client.get(reverse("course_download", args=["oak", "fall", course.pk])).status_code, 404)
+
+    def test_new_shows_include_active_season_classes(self):
+        self.client.force_login(self.coach)
+        active = self.season.season_classes.create(name="Open", class_code="H1", sort_order=4)
+        self.season.season_classes.create(name="Retired", active=False)
+        for role in Show.FinancialRole.values:
+            data = dict(name=role, financial_role=role, competition_level="regular",
+                        status="planning", show_date="2026-11-15")
+            response = self.client.post(reverse("show_create"), data)
+            self.assertEqual(response.status_code, 302)
+            show = Show.objects.get(team=self.team, name=role)
+            row = show.classes.get()
+            self.assertEqual((row.season_class, row.class_number, row.sort_order), (active, "H1", 4))
+            self.client.post(reverse("show_edit", args=[show.pk]), data)
+            self.assertEqual(show.classes.count(), 1)
+        self.assertFalse(self.hosted_show.classes.exists())
