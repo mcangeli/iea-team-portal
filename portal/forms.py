@@ -344,7 +344,8 @@ class ShowClassForm(_LegacyShowClassForm):
             obj.catalog_entry = show_only
             obj.name = show_only.official_name
             obj.discipline = show_only.discipline
-            obj.class_number = show_only.class_code
+            if show_only.class_family != "warm_up" or obj.class_number not in show_only.class_code.split("/"):
+                obj.class_number = show_only.class_code
             obj.sort_order = show_only.sort_order
         else:
             obj.catalog_entry = None

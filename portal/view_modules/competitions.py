@@ -230,6 +230,8 @@ def show_create(request):
                 )
                 for item in season.season_classes.filter(active=True)
             ])
+            from portal.model_modules.competition_iea import add_regular_warmups
+            add_regular_warmups(obj)
             _sync_show_calendar(obj)
         messages.success(request, "Show added and synced to the calendar."); return redirect("show_detail", pk=obj.pk)
     return render(request, "portal/form.html", {"form": form, "title": "Add show", "eyebrow": "COMPETITION"})

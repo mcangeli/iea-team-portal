@@ -334,3 +334,23 @@ class V250HostShowOperationsTests(TestCase):
             self.client.post(reverse("show_edit", args=[show.pk]), data)
             self.assertEqual(show.classes.count(), 1)
         self.assertFalse(self.hosted_show.classes.exists())
+
+    def test_hunt_seat_warmups_are_regular_show_defaults(self):
+        from portal.model_modules.competition_iea import IEASeasonCatalogConfiguration, add_regular_warmups
+        IEASeasonCatalogConfiguration.objects.create(
+            season=self.season, rulebook_season="2026-2027", disciplines=["hunt_seat"]
+        )
+        self.client.force_login(self.coach)
+        for role in Show.FinancialRole.values:
+            for level in ("regular", "regional"):
+                data = dict(name=role + level, financial_role=role, competition_level=level,
+                            status="planning", show_date="2026-11-15")
+                self.assertEqual(self.client.post(reverse("show_create"), data).status_code, 302)
+                show = Show.objects.get(name=data["name"])
+                expected = ["H7x", "H8x", "H13x", "H14x"] if level == "regular" else []
+                self.assertCountEqual(show.classes.values_list("class_number", flat=True), expected)
+                add_regular_warmups(show)
+                for row in show.classes.all():
+                    self.assertFalse(row.catalog_entry.individual_points_enabled)
+                    row.save()
+                self.assertCountEqual(show.classes.values_list("class_number", flat=True), expected)

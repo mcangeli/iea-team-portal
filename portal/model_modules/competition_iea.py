@@ -293,15 +293,35 @@ def _catalog_aware_show_entry_clean(instance):
 ShowEntry.clean = _catalog_aware_show_entry_clean
 
 
+def add_regular_warmups(show):
+    config = getattr(show.season, "iea_catalog_configuration", None)
+    if show.competition_level != show.CompetitionLevel.REGULAR or not config or "hunt_seat" not in config.disciplines:
+        return
+    warmups = IEAClassCatalogEntry.objects.filter(
+        rulebook_season=config.rulebook_season, discipline="hunt_seat",
+        active=True, class_family="warm_up", season_assignable=False,
+    )
+    existing = {code.upper() for number in show.classes.values_list("class_number", flat=True)
+                for code in number.split("/")}
+    for entry in warmups:
+        for code in entry.class_code.split("/"):
+            if code.upper() not in existing:
+                show.classes.create(catalog_entry=entry, class_number=code, sort_order=entry.sort_order)
+                existing.add(code.upper())
+
+
 @receiver(pre_save, sender=ShowClass)
 def snapshot_direct_iea_show_class(sender, instance, **kwargs):
     """Snapshot a direct show-only catalog entry onto legacy ShowClass fields."""
     if instance.season_class_id or not getattr(instance, "catalog_entry_id", None):
         return
     entry = instance.catalog_entry
-    instance.name = entry.official_name
     instance.discipline = entry.discipline
-    instance.class_number = entry.class_code
+    if entry.class_family == "warm_up" and instance.class_number in entry.class_code.split("/"):
+        instance.name = f"{instance.class_number} · {entry.official_name}"
+    else:
+        instance.name = entry.official_name
+        instance.class_number = entry.class_code
     if not instance.sort_order:
         instance.sort_order = entry.sort_order
 
