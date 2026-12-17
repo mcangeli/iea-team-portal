@@ -27,15 +27,15 @@
 {% elif received %}<p>Request received. The host will review availability and confirm stalls separately.</p>
 {% else %}
 <p>Show staff review each horse before adding it to the grid. Approved horse details may appear in show materials. Enter zero if you need no stalls.</p>
-<form method="post">{% csrf_token %}{{ form.non_field_errors }}
-<div class="offer-fields">{% for field in form %}<p>{{ field.label_tag }}{{ field }}{{ field.errors }}</p>{% endfor %}</div>
-<h2>Horses offered</h2>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.non_field_errors }}
+<div class="offer-fields">{% for field in form %}{% if field.name != "signed_by" %}<p>{{ field.label_tag }}{{ field }}{{ field.errors }}</p>{% endif %}{% endfor %}</div>
+<h2>Horses contributed · <span id="horse-count">0</span></h2>
 <p>Add up to 10 horses. For stalls only, skip this section.</p>
 {{ horses.management_form }}{{ horses.non_form_errors }}
 <div id="offers">{% for horse in horses %}{% include "public/horse_offer.html" %}{% endfor %}</div>
 <template id="horse-template">{% include "public/horse_offer.html" with horse=horses.empty_form %}</template>
 <button type="button" id="add-horse">Add horse</button>
-<hr><button>Send request</button></form>
+<hr><p>{{ form.signed_by.label_tag }}{{ form.signed_by }}{{ form.signed_by.errors }}</p><button>Send request</button></form>
 <script>
 const offers = document.getElementById("offers");
 const total = document.getElementById("id_offers-TOTAL_FORMS");
@@ -52,6 +52,7 @@ function numberHorses() {
     });
   });
   total.value = offers.childElementCount;
+  document.getElementById("horse-count").textContent = total.value;
   addHorse.disabled = offers.childElementCount >= 10;
 }
 addHorse.onclick = () => {

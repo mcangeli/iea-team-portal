@@ -37,7 +37,7 @@
 <button class="btn grid-screen" onclick="window.print()">Print saved grid</button>
 <div class="grid-scroll grid-screen">
 <table class="use-grid">
-<thead><tr><th>Horse</th><th>Hands</th><th>Rider limits</th><th>Crop / spur / change</th>
+<thead><tr><th>Horse</th><th>Height / size</th><th>Rider limits</th><th>Crop / spur / change</th>
 {% for c in classes %}<th title="{{ c.display_name }}">{{ c.class_number|default:c.display_name }}</th>{% endfor %}
 <th>X</th><th>A</th><th>Total</th><th class="grid-screen">Edit</th></tr>
 <tr><th colspan="4">Rides needed</th>{% for c in classes %}<th>{{ c.demand }}</th>{% endfor %}<th colspan="3"></th></tr>
@@ -45,7 +45,7 @@
 <tbody>
 {% for a,cells,x,alt,total in rows %}
 <tr><th>{{ a.horse.display_name }}<br><small>{{ a.horse.home_barn }}</small></th>
-<td>{{ a.horse.height_hands|default:"–" }}</td>
+<td>{{ a.horse.height_hands|default:a.horse.size_type|default:"–" }}</td>
 <td>{{ a.horse.height_restriction_notes }} {{ a.horse.weight_restriction_notes }}</td>
 <td>{{ a.effective_crop_preference }} / {{ a.effective_spur_preference }} / {{ a.effective_lead_change }}</td>
 {% for c,mark,warning in cells %}
@@ -63,10 +63,10 @@
 </tbody></table></div>
 {% for group,chunk in print_groups %}
 <div class="grid-print print-sheet">
-<table class="use-grid"><colgroup><col style="width:14%"><col style="width:7%"><col style="width:12%"><col style="width:21%">{% for c in group %}<col>{% endfor %}<col span="3" style="width:4%"></colgroup><thead><tr><th colspan="4">{{ show.name }} · {{ show.show_date }}</th><th colspan="{{ group|length }}">Class coverage</th><th colspan="3">Daily trips</th></tr><tr><th>Horse</th><th>Hands</th><th>Limits</th><th>Crop / spur / change</th>
+<table class="use-grid"><colgroup><col style="width:14%"><col style="width:7%"><col style="width:12%"><col style="width:21%">{% for c in group %}<col>{% endfor %}<col span="3" style="width:4%"></colgroup><thead><tr><th colspan="4">{{ show.name }} · {{ show.show_date }}</th><th colspan="{{ group|length }}">Class coverage</th><th colspan="3">Daily trips</th></tr><tr><th>Horse</th><th>Height / size</th><th>Limits</th><th>Crop / spur / change</th>
 {% for c in group %}<th>{{ c.class_number|default:c.display_name }}</th>{% endfor %}<th>X</th><th>A</th><th>Total</th></tr>
 <tr><th colspan="4">Rides needed</th>{% for c in group %}<th>{{ c.demand }}</th>{% endfor %}<th colspan="3">All classes</th></tr></thead>
-<tbody>{% for a,cells,x,alt,total in chunk %}<tr><th>{{ a.horse.display_name }}</th><td>{{ a.horse.height_hands|default:"–" }}</td><td>{{ a.horse.height_restriction_notes }} {{ a.horse.weight_restriction_notes }}</td><td>{{ a.effective_crop_preference }} / {{ a.effective_spur_preference }} / {{ a.effective_lead_change }}</td>
+<tbody>{% for a,cells,x,alt,total in chunk %}<tr><th>{{ a.horse.display_name }}</th><td>{{ a.horse.height_hands|default:a.horse.size_type|default:"–" }}</td><td>{{ a.horse.height_restriction_notes }} {{ a.horse.weight_restriction_notes }}</td><td>{{ a.effective_crop_preference }} / {{ a.effective_spur_preference }} / {{ a.effective_lead_change }}</td>
 {% for c,mark,warning in cells %}<td>{{ mark }}{% if warning %}!{% endif %}</td>{% endfor %}<td>{{ x }}</td><td>{{ alt }}</td><td>{{ total }}</td></tr>{% endfor %}
 <tr><th colspan="4">Scheduled / alternates</th>{% for c in group %}<td>{{ c.scheduled }}/{{ c.alternates }}</td>{% endfor %}</tr></tbody></table></div>
 {% endfor %}
@@ -77,10 +77,12 @@
 <h2>Team requests</h2>
 {% for item in requests %}<article class="card"><h3>{{ item.barn }} · {{ item.team }}</h3>
 <p>{{ item.stalls }} stalls requested · {{ item.coach }} · {{ item.email }} · {{ item.submitted }}</p>
+<p>{{ item.offers.count }} horses · Provider {{ item.horse_provider|default:item.barn }}{% if item.region %} · Region {{ item.region }}{% endif %}{% if item.signed_by %} · Signed by {{ item.signed_by }}{% endif %}</p>
 {{ item.coach_phone }} {{ item.submission_notes|linebreaks }}
 {{ item.horses|linebreaks }}
 {% for offer in item.offers.all %}
 <p><strong>{{ offer.snapshot.name }}</strong> · {{ offer.snapshot.show_name }}
+{% if offer.coggins_file %}<a href="{% url 'visiting_coggins' show.pk offer.pk %}">Download Coggins</a>{% endif %}
 {% if offer.reviewed_at %}{% if offer.approved %}Approved{% else %}Declined{% endif %}
 {% else %}<a class="btn secondary" href="{% url 'review_horse' show.pk offer.pk %}">Review horse</a>{% endif %}</p>
 {% endfor %}</article>{% empty %}<p>No requests yet.</p>{% endfor %}

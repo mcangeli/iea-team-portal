@@ -2262,6 +2262,9 @@ class VisitingTeamRequest(models.Model):
     stalls = models.PositiveSmallIntegerField()
     coach_phone = models.CharField(max_length=40, blank=True)
     submission_notes = models.TextField(blank=True, max_length=2000)
+    region = models.CharField(max_length=40, blank=True)
+    horse_provider = models.CharField(max_length=160, blank=True)
+    signed_by = models.CharField(max_length=160, blank=True)
     offer_digest = models.CharField(max_length=64, blank=True)
     horses = models.TextField(max_length=4000, blank=True, help_text="One horse per line, including suitable classes and restrictions.")
     submitted = models.DateTimeField(auto_now_add=True)
@@ -2270,6 +2273,7 @@ class VisitingTeamRequest(models.Model):
 class VisitingHorseOffer(models.Model):
     request = models.ForeignKey(VisitingTeamRequest, related_name="offers", on_delete=models.CASCADE)
     snapshot = models.JSONField()
+    coggins_file = models.FileField(upload_to="horses/coggins/visiting/", blank=True)
     assignment = models.OneToOneField("HorseShowAssignment", null=True, on_delete=models.SET_NULL)
     reviewed_by = models.ForeignKey("auth.User", null=True, on_delete=models.SET_NULL)
     reviewed_at = models.DateTimeField(null=True)

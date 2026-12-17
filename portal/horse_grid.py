@@ -120,9 +120,10 @@ def guest_info(show):
 class TeamRequestForm(forms.ModelForm):
     class Meta:
         model = VisitingTeamRequest
-        fields = ["barn", "team", "coach", "coach_phone", "email", "stalls", "submission_notes"]
-        labels = {"stalls": "Stalls requested"}
-        widgets = {"submission_notes": forms.Textarea(attrs={"rows": 2})}
+        fields = ["barn", "team", "region", "coach", "coach_phone", "email", "stalls", "horse_provider", "signed_by"]
+        labels = {"stalls": "Stalls requested", "coach_phone": "Coach phone (optional)",
+                  "horse_provider": "Horse provider (if different from barn)",
+                  "signed_by": "Signature (type your full name)"}
 
 
 @never_cache
@@ -138,7 +139,7 @@ def team_request(request, site_slug, show_slug):
     data = request.POST.copy() if request.method == "POST" else None
     if data is not None and not any(key.startswith("offers-") for key in data):
         data.update({"offers-TOTAL_FORMS": "0", "offers-INITIAL_FORMS": "0"})
-    horses = HorseOffers(data, prefix="offers", form_kwargs={"show": show})
+    horses = HorseOffers(data, request.FILES or None, prefix="offers", form_kwargs={"show": show})
     if request.method == "POST" and form.is_valid() and horses.is_valid():
         with transaction.atomic():
             locked = Show.objects.select_for_update().get(pk=show.pk)

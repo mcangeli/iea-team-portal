@@ -4,6 +4,7 @@
 <a href="{% url 'horse_grid' show.pk %}">← Horse grid</a>
 <h1>Review {{ offer.snapshot.name }}</h1>
 <p>{{ offer.request.barn }} · {{ offer.request.team }} · {{ offer.request.coach }} · {{ offer.request.email }}</p>
+{% if offer.coggins_file %}<a href="{% url 'visiting_coggins' show.pk offer.pk %}">Download Coggins</a>{% endif %}
 <p>Check restrictions and Coggins dates before approval. Approval creates a registry horse and makes it available for {{ show.name }}.</p>
 <form method="post" class="content-section host-fields">{% csrf_token %}
 {{ form.non_field_errors }}

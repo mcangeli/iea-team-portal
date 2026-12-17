@@ -4,6 +4,7 @@
 <div class="offer-fields">
 {% for field in horse.visible_fields %}
 {% if field.name != "DELETE" %}
+{% if field.name == "test_date" %}<div class="wide"><strong>Coggins (optional)</strong><br>Dates and a document can be provided separately. PDF, JPG or PNG up to 5 MB.</div>{% endif %}
 <div {% if field.name == "classes" %}class="wide"{% endif %}>
 {{ field.label_tag }}{{ field.errors }}
 {% if field.name == "classes" %}

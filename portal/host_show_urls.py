@@ -6,9 +6,10 @@ from .visiting_views import visiting_entries
 
 from .horse_grid import horse_grid
 
-from .visiting_horses import review_horse
+from .visiting_horses import review_horse, visiting_coggins
 
 urlpatterns = [
+    path("shows/<int:show_pk>/host/offers/<int:offer_pk>/coggins/", visiting_coggins, name="visiting_coggins"),
     path("shows/<int:show_pk>/host/offers/<int:offer_pk>/", review_horse, name="review_horse"),
     path("shows/<int:show_pk>/host/grid/", horse_grid, name="horse_grid"),
     path("shows/<int:show_pk>/host/entries/", visiting_entries, name="visiting_entries"),
