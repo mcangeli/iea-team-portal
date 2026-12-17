@@ -60,15 +60,15 @@
 <td>{{ a.effective_crop_preference }} / {{ a.effective_spur_preference }} / {{ a.effective_lead_change }}</td>
 {% for c,mark,warning in cells %}
 <td {% if warning %}class="review"{% endif %}>
-<select class="grid-screen" aria-label="{{ a.horse.display_name }} {{ c.display_name }}" data-cell="{{ a.pk }}:{{ c.pk }}" data-original="{{ mark }}">
+<select class="grid-screen" aria-label="{{ a.horse.display_name }} {{ c.display_name }}" data-column="{{ c.pk }}" data-cell="{{ a.pk }}:{{ c.pk }}" data-original="{{ mark }}">
 <option value="">–</option><option {% if mark == "X" %}selected{% endif %}>X</option><option {% if mark == "A" %}selected{% endif %}>A</option>
 </select><span class="grid-print">{{ mark }}</span>{% if warning %}!{% endif %}</td>
 {% endfor %}
-<td>{{ x }}</td><td>{{ alt }}</td><td>{{ total }}</td>
+<td data-scheduled>{{ x }}</td><td data-alternates>{{ alt }}</td><td data-total>{{ total }}</td>
 </tr>
 {% empty %}<tr><td colspan="4">Assign available horses to this show to start the grid.</td></tr>{% endfor %}
-<tr><th colspan="4">Scheduled / alternates</th>{% for c in classes %}<td>{{ c.scheduled }} / {{ c.alternates }}</td>{% endfor %}</tr>
-<tr><th colspan="4">Coverage</th>{% for c in classes %}<td {% if c.shortage %}class="review"{% endif %}>{% if c.shortage > 0 %}Short {{ c.shortage }}{% elif c.shortage < 0 %}Extra {% widthratio c.shortage -1 1 %}{% else %}OK{% endif %}</td>{% endfor %}</tr>
+<tr><th colspan="4">Scheduled / alternates</th>{% for c in classes %}<td data-counts="{{ c.pk }}">{{ c.scheduled }} / {{ c.alternates }}</td>{% endfor %}</tr>
+<tr><th colspan="4">Coverage</th>{% for c in classes %}<td data-coverage="{{ c.pk }}" data-demand="{{ c.demand }}" {% if c.shortage %}class="review"{% endif %}>{% if c.shortage > 0 %}Short {{ c.shortage }}{% elif c.shortage < 0 %}Extra {% widthratio c.shortage -1 1 %}{% else %}OK{% endif %}</td>{% endfor %}</tr>
 </tbody></table></div>
 </form>
 <script>
@@ -79,16 +79,43 @@
   const status = document.getElementById("grid-status");
   const changes = new Map();
   let saving = false;
+
+  function counts(inputs) {
+    let scheduled = 0;
+    let alternates = 0;
+    for (const input of inputs) {
+      if (input.value === "X") scheduled++;
+      if (input.value === "A") alternates++;
+    }
+    return {scheduled, alternates};
+  }
+
+  function updateTotals(input) {
+    const row = input.closest("tr");
+    const horse = counts(row.querySelectorAll("select[data-cell]"));
+    row.querySelector("[data-scheduled]").textContent = horse.scheduled;
+    row.querySelector("[data-alternates]").textContent = horse.alternates;
+    row.querySelector("[data-total]").textContent = horse.scheduled + horse.alternates;
+
+    const column = input.dataset.column;
+    const rides = counts(editor.querySelectorAll(`select[data-column="${column}"]`));
+    editor.querySelector(`[data-counts="${column}"]`).textContent = `${rides.scheduled} / ${rides.alternates}`;
+    const coverage = editor.querySelector(`[data-coverage="${column}"]`);
+    const shortage = Number(coverage.dataset.demand) - rides.scheduled;
+    coverage.textContent = shortage > 0 ? `Short ${shortage}` : shortage < 0 ? `Extra ${-shortage}` : "OK";
+    coverage.classList.toggle("review", shortage !== 0);
+  }
   editor.addEventListener("change", event => {
     const input = event.target;
     const {cell, original} = input.dataset;
     if (!cell) return;
+    updateTotals(input);
     if (input.value === original) changes.delete(cell);
     else changes.set(cell, [original, input.value]);
     input.classList.toggle("modified", changes.has(cell));
     save.disabled = changes.size === 0;
     print.disabled = changes.size > 0;
-    status.textContent = changes.size ? changes.size + " unsaved · totals refresh after saving" : "";
+    status.textContent = changes.size ? changes.size + " unsaved changes" : "";
   });
   window.addEventListener("beforeunload", event => {
     if (changes.size) {
