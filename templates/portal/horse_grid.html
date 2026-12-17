@@ -76,6 +76,7 @@
 <section class="private-intake content-section">
 <h2>Team requests</h2>
 {% for item in requests %}<article class="card"><h3>{{ item.barn }} · {{ item.team }}</h3>
+<a class="btn secondary" target="_blank" rel="noopener" href="{% url 'barn_hoofprint' show.pk item.pk %}">Print Hoofprint</a>
 <p>{{ item.stalls }} stalls requested · {{ item.coach }} · {{ item.email }} · {{ item.submitted }}</p>
 <p>{{ item.offers.count }} horses · Provider {{ item.horse_provider|default:item.barn }}{% if item.region %} · Region {{ item.region }}{% endif %}{% if item.signed_by %} · Signed by {{ item.signed_by }}{% endif %}</p>
 {{ item.coach_phone }} {{ item.submission_notes|linebreaks }}

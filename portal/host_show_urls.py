@@ -8,7 +8,10 @@ from .horse_grid import horse_grid
 
 from .visiting_horses import review_horse, visiting_coggins
 
+from .barn_hoofprint import barn_hoofprint
+
 urlpatterns = [
+    path("shows/<int:show_pk>/host/requests/<int:request_pk>/hoofprint.pdf", barn_hoofprint, name="barn_hoofprint"),
     path("shows/<int:show_pk>/host/offers/<int:offer_pk>/coggins/", visiting_coggins, name="visiting_coggins"),
     path("shows/<int:show_pk>/host/offers/<int:offer_pk>/", review_horse, name="review_horse"),
     path("shows/<int:show_pk>/host/grid/", horse_grid, name="horse_grid"),

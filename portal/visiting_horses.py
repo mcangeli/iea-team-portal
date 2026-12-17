@@ -114,6 +114,10 @@ def save_team_request(show, data, horses):
     digest = hashlib.sha256(json.dumps(snapshots, sort_keys=True).encode()).hexdigest() if snapshots else ""
     submission, created = VisitingTeamRequest.objects.get_or_create(show=show, offer_digest=digest, **data)
     if created:
+        from .barn_hoofprint import class_labels
+        labels = class_labels(show)
+        for values in snapshots:
+            values["class_labels"] = [labels[str(pk)] for pk in values["classes"]]
         VisitingHorseOffer.objects.bulk_create([
             VisitingHorseOffer(request=submission, snapshot=values, coggins_file=form.cleaned_data.get("coggins_file"))
             for form, values in zip(submitted, snapshots)
