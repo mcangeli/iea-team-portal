@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="{% url 'host_show_workspace' show.pk %}">Back to host workspace</a>
+<h1>{{ show.name }} · Visiting rider entries</h1>
+<form method="post">{% csrf_token %}
+{{ form.as_p }}
+<button class="btn">Save rider entries</button>
+</form>
+<h2>Visiting riders ({{ headcount }} entered)</h2>
+<ul>{% for rider in riders %}
+<li><a href="{% url 'edit_visiting_entry' show.pk rider.pk %}">{{ rider.rider_name }}</a> · {{ rider.barn }} · {{ rider.team_name }}
+{% for class in rider.classes.all %} · {{ class.display_name }}{% endfor %}</li>
+{% empty %}<li>No visiting riders registered.</li>{% endfor %}</ul>
+<h2>Visiting rides by class</h2>
+<ul>{% for class in classes %}<li>{{ class.display_name }} · {{ class.ride_count }}</li>{% endfor %}</ul>
+{% endblock %}

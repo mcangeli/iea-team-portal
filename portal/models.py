@@ -2147,3 +2147,17 @@ class CommunityPostAudience(models.Model):
             raise ValidationError("Audience person must belong to the post organization.")
         if self.group_id and self.post_id and self.group.team_id != self.post.team_id:
             raise ValidationError("Audience group must belong to the post organization.")
+
+class VisitingRiderRegistration(models.Model):
+    show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="visiting_registrations")
+    barn = models.CharField(max_length=160)
+    team_name = models.CharField(max_length=160)
+    rider_name = models.CharField(max_length=160)
+    iea_number = models.CharField(max_length=40)
+    classes = models.ManyToManyField(ShowClass, related_name="visiting_registrations", blank=True)
+
+    class Meta:
+        ordering = ["barn", "team_name", "rider_name"]
+        constraints = [
+            models.UniqueConstraint(fields=["show", "iea_number"], name="unique_visiting_show_member")
+        ]
