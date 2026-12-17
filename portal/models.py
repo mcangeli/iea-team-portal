@@ -2260,5 +2260,17 @@ class VisitingTeamRequest(models.Model):
     coach = models.CharField(max_length=160)
     email = models.EmailField()
     stalls = models.PositiveSmallIntegerField()
+    coach_phone = models.CharField(max_length=40, blank=True)
+    submission_notes = models.TextField(blank=True, max_length=2000)
+    offer_digest = models.CharField(max_length=64, blank=True)
     horses = models.TextField(max_length=4000, blank=True, help_text="One horse per line, including suitable classes and restrictions.")
     submitted = models.DateTimeField(auto_now_add=True)
+
+
+class VisitingHorseOffer(models.Model):
+    request = models.ForeignKey(VisitingTeamRequest, related_name="offers", on_delete=models.CASCADE)
+    snapshot = models.JSONField()
+    assignment = models.OneToOneField("HorseShowAssignment", null=True, on_delete=models.SET_NULL)
+    reviewed_by = models.ForeignKey("auth.User", null=True, on_delete=models.SET_NULL)
+    reviewed_at = models.DateTimeField(null=True)
+    approved = models.BooleanField(null=True)

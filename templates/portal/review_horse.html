@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+{% load static %}<link rel="stylesheet" href="{% static 'css/host-tools.css' %}">
+<a href="{% url 'horse_grid' show.pk %}">← Horse grid</a>
+<h1>Review {{ offer.snapshot.name }}</h1>
+<p>{{ offer.request.barn }} · {{ offer.request.team }} · {{ offer.request.coach }} · {{ offer.request.email }}</p>
+<p>Check restrictions and Coggins dates before approval. Approval creates a registry horse and makes it available for {{ show.name }}.</p>
+<form method="post" class="content-section host-fields">{% csrf_token %}
+{{ form.non_field_errors }}
+{% for field in form %}
+<div class="{% if field.name == 'classes' %}host-options{% else %}host-field{% endif %}">
+{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+{% endfor %}
+<div class="actions"><button class="btn" name="action" value="approve">Approve for grid</button>
+<button class="btn secondary" formnovalidate name="action" value="decline">Decline horse</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,18 @@
+<fieldset>
+<legend>Horse {{ forloop.counter }}</legend>
+{{ horse.non_field_errors }}
+<div class="offer-fields">
+{% for field in horse.visible_fields %}
+{% if field.name != "DELETE" %}
+<div {% if field.name == "classes" %}class="wide"{% endif %}>
+{{ field.label_tag }}{{ field.errors }}
+{% if field.name == "classes" %}
+<p>{{ field.help_text }}</p>
+<div class="offer-classes">{% for choice in field %}{{ choice }}{% endfor %}</div>
+{% else %}{{ field }}{% endif %}
+</div>
+{% endif %}
+{% endfor %}
+</div>
+<button type="button" class="remove">Remove horse</button>
+</fieldset>

@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
 from .host_show_views import _host_show, _can_manage_host_show
+from .visiting_horses import HorseOffers, save_team_request
 from .models import HorseGridMark, Show, ShowEntry, ShowGuestSettings, VisitingTeamRequest
 from .publication import get_public_show, get_public_site, public_site_payload
 from .view_modules.common import _can_manage
@@ -100,7 +101,7 @@ def horse_grid(request, show_pk):
     return render(request, "portal/horse_grid.html", {
         "print_groups": print_groups, "can_manage": settings is not None,
         "show": show, "classes": classes, "rows": rows, "settings_form": settings,
-        "requests": show.team_requests.order_by("-submitted"),
+        "requests": show.team_requests.prefetch_related("offers").order_by("-submitted"),
     })
 
 
@@ -119,8 +120,9 @@ def guest_info(show):
 class TeamRequestForm(forms.ModelForm):
     class Meta:
         model = VisitingTeamRequest
-        fields = ["barn", "team", "coach", "email", "stalls", "horses"]
-        labels = {"stalls": "Stalls requested", "horses": "Horses offered"}
+        fields = ["barn", "team", "coach", "coach_phone", "email", "stalls", "submission_notes"]
+        labels = {"stalls": "Stalls requested"}
+        widgets = {"submission_notes": forms.Textarea(attrs={"rows": 2})}
 
 
 @never_cache
@@ -133,15 +135,20 @@ def team_request(request, site_slug, show_slug):
     if not guest_info(show).get("open"):
         return render(request, "public/team_request.html", {**context, "closed": True})
     form = TeamRequestForm(request.POST if request.method == "POST" else None)
-    if request.method == "POST" and form.is_valid():
+    data = request.POST.copy() if request.method == "POST" else None
+    if data is not None and not any(key.startswith("offers-") for key in data):
+        data.update({"offers-TOTAL_FORMS": "0", "offers-INITIAL_FORMS": "0"})
+    horses = HorseOffers(data, prefix="offers", form_kwargs={"show": show})
+    if request.method == "POST" and form.is_valid() and horses.is_valid():
         with transaction.atomic():
             locked = Show.objects.select_for_update().get(pk=show.pk)
             if not guest_info(locked).get("open"):
                 return render(request, "public/team_request.html", {**context, "closed": True})
-            VisitingTeamRequest.objects.get_or_create(show=locked, **form.cleaned_data)
+            values = dict(form.cleaned_data, horses=request.POST.get("horses", "")[:4000])
+            save_team_request(locked, values, horses)
         return redirect(request.path + "?received=1")
     return render(request, "public/team_request.html", {
-        **context, "form": form, "received": request.method == "GET" and request.GET.get("received") == "1",
+        **context, "form": form, "horses": horses, "received": request.method == "GET" and request.GET.get("received") == "1",
     })
 
 

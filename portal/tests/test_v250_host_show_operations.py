@@ -383,3 +383,46 @@ class V250HostShowOperationsTests(TestCase):
         grid = self.client.get(reverse("horse_grid", args=[show.pk]))
         self.assertEqual([c.class_number for c in grid.context["classes"]], expected)
         self.assertEqual([c.class_number for group, _ in grid.context["print_groups"] for c in group], expected)
+
+    def test_visiting_hoofprints_require_individual_approval(self):
+        from portal.model_modules.public_site import PublicSiteProfile, PublicShowPublication
+        from portal.models import ShowGuestSettings
+        from portal.hoofprint_service import build_hoofprint_payload
+        from django.utils import timezone
+        show = self.hosted_show
+        show.entry_deadline = timezone.localdate()
+        show.save()
+        PublicSiteProfile.objects.create(team=self.team, slug="oak", enabled=True)
+        PublicShowPublication.objects.create(show=show, slug="fall", is_published=True)
+        ShowGuestSettings.objects.create(show=show, accept_requests=True)
+        flat = show.classes.create(name="Flat")
+        url = reverse("team_request", args=["oak", "fall"])
+        data = dict(barn="Field", team="Blue", coach="Terry", email="guest@example.com", stalls=2)
+        data.update({"offers-TOTAL_FORMS": "11", "offers-INITIAL_FORMS": "0"})
+        fields = dict(crop_preference="optional", spur_preference="no", lead_change="simple",
+                      classes=[flat.pk], height_hands="15.2", weight_restriction_notes="135 max",
+                      riding_description="Quiet bay", test_date="2026-01-01", expiration_date="2027-01-01")
+        for i in range(10):
+            data.update({f"offers-{i}-{k}": v for k, v in dict(fields, name=f"Bay {i}").items()})
+        self.assertEqual(self.client.post(url, data).status_code, 200)
+        self.assertFalse(show.team_requests.exists())
+        data["offers-TOTAL_FORMS"] = "10"
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.client.post(url, data)
+        offers = show.team_requests.get().offers.order_by("pk")
+        self.assertEqual(offers.count(), 10)
+        self.assertFalse(show.horse_assignments.exists())
+        review = reverse("review_horse", args=[show.pk, offers[0].pk])
+        self.client.force_login(self.parent)
+        self.assertEqual(self.client.post(review, {"action": "approve"}).status_code, 403)
+        self.client.force_login(self.coach)
+        self.assertContains(self.client.get(review), "Quiet bay")
+        approval = dict(fields, name="Bay 0", action="approve")
+        self.assertEqual(self.client.post(review, approval).status_code, 302)
+        self.client.post(review, approval)
+        self.client.post(reverse("review_horse", args=[show.pk, offers[1].pk]), {"action": "decline"})
+        assignment = show.horse_assignments.get()
+        self.assertEqual(assignment.show_classes.get(), flat)
+        self.assertEqual(assignment.horse.home_barn, "Field")
+        self.assertEqual(build_hoofprint_payload(show)["horses"][0]["weight_restriction"], "135 max")
+        self.assertEqual(len(self.client.get(reverse("horse_grid", args=[show.pk])).context["rows"]), 1)

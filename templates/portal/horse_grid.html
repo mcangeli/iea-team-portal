@@ -77,7 +77,13 @@
 <h2>Team requests</h2>
 {% for item in requests %}<article class="card"><h3>{{ item.barn }} · {{ item.team }}</h3>
 <p>{{ item.stalls }} stalls requested · {{ item.coach }} · {{ item.email }} · {{ item.submitted }}</p>
-{{ item.horses|linebreaks }}</article>{% empty %}<p>No requests yet.</p>{% endfor %}
+{{ item.coach_phone }} {{ item.submission_notes|linebreaks }}
+{{ item.horses|linebreaks }}
+{% for offer in item.offers.all %}
+<p><strong>{{ offer.snapshot.name }}</strong> · {{ offer.snapshot.show_name }}
+{% if offer.reviewed_at %}{% if offer.approved %}Approved{% else %}Declined{% endif %}
+{% else %}<a class="btn secondary" href="{% url 'review_horse' show.pk offer.pk %}">Review horse</a>{% endif %}</p>
+{% endfor %}</article>{% empty %}<p>No requests yet.</p>{% endfor %}
 {% if settings_form %}
 <h2>Public show information</h2>
 {% if show.public_publication.is_published and show.team.public_site.enabled %}

@@ -2,9 +2,19 @@
 {% block title %}Team requests · {{ show_name }}{% endblock %}
 {% block head_extra %}
 <style>
-.team-form {max-width:38rem;margin:2rem auto;padding:1.5rem;background:white;color:#193532}
-.team-form input,.team-form textarea {display:block;width:100%;padding:.65rem;border:1px solid #849a94;border-radius:5px;box-sizing:border-box;font:inherit}
+.team-form {max-width:54rem;margin:2rem auto;padding:1.5rem;background:white;color:#193532}
+.team-form input,.team-form textarea,.team-form select {display:block;width:100%;padding:.65rem;border:1px solid #849a94;border-radius:5px;box-sizing:border-box;font:inherit}
 .team-form button {padding:.8rem 1.4rem;background:#163c36;color:white;border:0;border-radius:5px;font:inherit}
+@media(min-width:650px){.offer-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1rem}}
+.team-form fieldset .offer-fields {display:grid;gap:1rem}
+.team-form fieldset {min-width:0;border:1px solid #bccbc4;border-radius:10px;margin:1rem 0;padding:1rem}
+.team-form legend {font-weight:bold;padding:0 .5rem}
+.team-form input[type=checkbox] {display:inline;width:auto}
+.team-form .wide {grid-column:1/-1}
+.team-form .remove {background:white;color:#94352a;border:1px solid}
+.team-form .errorlist {color:#9b281c}
+.team-form .offer-classes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:.5rem}
+.team-form button {cursor:pointer;margin:.35rem 0}
 </style>
 {% endblock %}
 {% block content %}
@@ -16,8 +26,48 @@
 <p>Visit the show page for updates, or contact the host if you need help with a request.</p>
 {% elif received %}<p>Request received. The host will review availability and confirm stalls separately.</p>
 {% else %}
-<p>Only show staff can see your submission. Enter zero if you need no stalls.</p>
-<form method="post">{% csrf_token %}{{ form.as_p }}<button>Send request</button></form>
+<p>Show staff review each horse before adding it to the grid. Approved horse details may appear in show materials. Enter zero if you need no stalls.</p>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+<div class="offer-fields">{% for field in form %}<p>{{ field.label_tag }}{{ field }}{{ field.errors }}</p>{% endfor %}</div>
+<h2>Horses offered</h2>
+<p>Add up to 10 horses. For stalls only, skip this section.</p>
+{{ horses.management_form }}{{ horses.non_form_errors }}
+<div id="offers">{% for horse in horses %}{% include "public/horse_offer.html" %}{% endfor %}</div>
+<template id="horse-template">{% include "public/horse_offer.html" with horse=horses.empty_form %}</template>
+<button type="button" id="add-horse">Add horse</button>
+<hr><button>Send request</button></form>
+<script>
+const offers = document.getElementById("offers");
+const total = document.getElementById("id_offers-TOTAL_FORMS");
+const addHorse = document.getElementById("add-horse");
+function numberHorses() {
+  [...offers.children].forEach((row, index) => {
+    row.querySelector("legend").textContent = "Horse " + (index + 1);
+    row.querySelectorAll("[name], [id], [for], [aria-describedby]").forEach(element => {
+      for (const key of ["name", "id", "for", "aria-describedby"]) {
+        if (element.hasAttribute(key)) {
+          element.setAttribute(key, element.getAttribute(key).replace(/offers-\d+-/g, "offers-" + index + "-"));
+        }
+      }
+    });
+  });
+  total.value = offers.childElementCount;
+  addHorse.disabled = offers.childElementCount >= 10;
+}
+addHorse.onclick = () => {
+  const html = document.getElementById("horse-template").innerHTML;
+  offers.insertAdjacentHTML("beforeend", html.replaceAll("__prefix__", total.value));
+  numberHorses();
+  offers.lastElementChild.querySelector("input").focus();
+};
+offers.addEventListener("click", event => {
+  if (event.target.matches(".remove")) {
+    event.target.closest("fieldset").remove();
+    numberHorses();
+  }
+});
+numberHorses();
+</script>
 {% endif %}
 </section>
 {% endblock %}
