@@ -293,6 +293,32 @@ def _catalog_aware_show_entry_clean(instance):
 ShowEntry.clean = _catalog_aware_show_entry_clean
 
 
+def order_regular_warmups(show):
+    """Keep the existing class sequence, moving each split warm-up before its ride."""
+    classes = list(show.classes.select_related("catalog_entry").order_by(
+        "sort_order", "class_number", "name", "pk"
+    ))
+    numbers = {row.class_number.upper() for row in classes}
+    pairs = {}
+    for row in classes:
+        code = row.class_number.upper()
+        if (row.catalog_entry_id and row.catalog_entry.class_family == "warm_up"
+                and code.endswith("X") and code[:-1] in numbers):
+            pairs.setdefault(code[:-1], []).append(row)
+    if not pairs:
+        return
+    warmup_ids = {row.pk for group in pairs.values() for row in group}
+    ordered = []
+    for row in classes:
+        if row.pk not in warmup_ids:
+            ordered.extend(pairs.pop(row.class_number.upper(), []))
+            ordered.append(row)
+    if ordered != classes or len({row.sort_order for row in classes}) != len(classes):
+        for position, row in enumerate(ordered, start=1):
+            row.sort_order = position
+        ShowClass.objects.bulk_update(ordered, ["sort_order"])
+
+
 def add_regular_warmups(show):
     config = getattr(show.season, "iea_catalog_configuration", None)
     if show.competition_level != show.CompetitionLevel.REGULAR or not config or "hunt_seat" not in config.disciplines:
@@ -308,6 +334,7 @@ def add_regular_warmups(show):
             if code.upper() not in existing:
                 show.classes.create(catalog_entry=entry, class_number=code, sort_order=entry.sort_order)
                 existing.add(code.upper())
+    order_regular_warmups(show)
 
 
 @receiver(pre_save, sender=ShowClass)

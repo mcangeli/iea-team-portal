@@ -354,3 +354,24 @@ class V250HostShowOperationsTests(TestCase):
                     self.assertFalse(row.catalog_entry.individual_points_enabled)
                     row.save()
                 self.assertCountEqual(show.classes.values_list("class_number", flat=True), expected)
+
+    def test_warmups_precede_regular_classes_on_schedule_and_grid(self):
+        from portal.model_modules.competition_iea import IEASeasonCatalogConfiguration
+        IEASeasonCatalogConfiguration.objects.create(
+            season=self.season, rulebook_season="2026-2027", disciplines=["hunt_seat"]
+        )
+        for number in range(1, 15):
+            code = f"H{number}"
+            self.season.season_classes.create(name=code, class_code=code, sort_order=number)
+        self.client.force_login(self.coach)
+        self.client.post(reverse("show_create"), dict(
+            name="Warmup pairs", financial_role="hosting_attending", competition_level="regular",
+            status="planning", show_date="2026-11-15",
+        ))
+        show = Show.objects.get(name="Warmup pairs")
+        expected = "H1 H2 H3 H4 H5 H6 H7x H7 H8x H8 H9 H10 H11 H12 H13x H13 H14x H14".split()
+        schedule = self.client.get(reverse("show_schedule", args=[show.pk]))
+        self.assertEqual([row["class"].class_number for row in schedule.context["rows"]], expected)
+        grid = self.client.get(reverse("horse_grid", args=[show.pk]))
+        self.assertEqual([c.class_number for c in grid.context["classes"]], expected)
+        self.assertEqual([c.class_number for group, _ in grid.context["print_groups"] for c in group], expected)
