@@ -2218,3 +2218,18 @@ class ConversationMessage(models.Model):
                 raise ValidationError("Message sender must be an active conversation member.")
         if not self.body.strip():
             raise ValidationError("Message body cannot be empty.")
+
+
+class VisitingRiderRegistration(models.Model):
+    show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="visiting_registrations")
+    barn = models.CharField(max_length=160)
+    team_name = models.CharField(max_length=160)
+    rider_name = models.CharField(max_length=160)
+    iea_number = models.CharField(max_length=40)
+    classes = models.ManyToManyField(ShowClass, related_name="visiting_registrations", blank=True)
+
+    class Meta:
+        ordering = ["barn", "team_name", "rider_name"]
+        constraints = [
+            models.UniqueConstraint(fields=["show", "iea_number"], name="unique_visiting_show_member")
+        ]

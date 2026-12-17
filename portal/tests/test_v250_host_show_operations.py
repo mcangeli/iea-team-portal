@@ -220,3 +220,32 @@ class V250HostShowOperationsTests(TestCase):
         assignment = ShowManagerAssignment(show=self.away_show, user=self.manager)
         with self.assertRaises(ValidationError):
             assignment.full_clean()
+
+    def test_visiting_entry_counts_and_scratch(self):
+        self.client.force_login(self.coach)
+        url = reverse("visiting_entries", args=[self.hosted_show.pk])
+        first, second = [self.hosted_show.classes.create(name=name) for name in ("Flat", "Fences")]
+        data = dict(barn="Oak", team_name="Oak Upper", rider_name="Sam Smith",
+                    iea_number="abc123", classes=[first.pk, second.pk])
+        response = self.client.post(url, data, follow=True)
+        self.assertEqual(response.context["headcount"], 1)
+        self.assertEqual(sorted(c.ride_count for c in response.context["classes"]), [1, 1])
+        rider = self.hosted_show.visiting_registrations.get()
+        self.assertContains(self.client.post(url, data), "This rider is registered")
+        edit = reverse("edit_visiting_entry", args=[self.hosted_show.pk, rider.pk])
+        response = self.client.post(edit, dict(data, classes=[second.pk]), follow=True)
+        self.assertEqual(response.context["headcount"], 1)
+        self.assertEqual({c.pk: c.ride_count for c in response.context["classes"]},
+                         {first.pk: 0, second.pk: 1})
+
+    def test_visiting_registration_scope(self):
+        url = reverse("visiting_entries", args=[self.hosted_show.pk])
+        self.client.force_login(self.parent)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        foreign = self.away_show.classes.create(name="Away")
+        response = self.client.post(url, dict(barn="Oak", team_name="Oak Upper", rider_name="Sam",
+                                               iea_number="123", classes=[foreign.pk]))
+        self.assertIn("classes", response.context["form"].errors)
+        self.assertFalse(self.hosted_show.visiting_registrations.exists())

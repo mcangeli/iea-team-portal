@@ -2,7 +2,11 @@ from django.urls import path
 
 from . import host_show_family_views, host_show_ops_views, host_show_views
 
+from .visiting_views import visiting_entries
+
 urlpatterns = [
+    path("shows/<int:show_pk>/host/entries/", visiting_entries, name="visiting_entries"),
+    path("shows/<int:show_pk>/host/entries/<int:pk>/", visiting_entries, name="edit_visiting_entry"),
     path("dashboard/show-manager/", host_show_views.dashboard_show_manager, name="dashboard_show_manager"),
     path("host-shows/", host_show_views.host_show_list, name="host_show_list"),
     path("shows/<int:show_pk>/host/", host_show_views.host_show_workspace, name="host_show_workspace"),
