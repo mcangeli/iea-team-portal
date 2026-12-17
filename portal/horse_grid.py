@@ -127,19 +127,21 @@ class TeamRequestForm(forms.ModelForm):
 def team_request(request, site_slug, show_slug):
     site = get_public_site(site_slug)
     show = get_public_show(site, show_slug).show
+    context = {
+        "public_site": public_site_payload(site), "show_name": show.name, "show_slug": show_slug,
+    }
     if not guest_info(show).get("open"):
-        raise Http404
+        return render(request, "public/team_request.html", {**context, "closed": True})
     form = TeamRequestForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             locked = Show.objects.select_for_update().get(pk=show.pk)
             if not guest_info(locked).get("open"):
-                raise Http404
+                return render(request, "public/team_request.html", {**context, "closed": True})
             VisitingTeamRequest.objects.get_or_create(show=locked, **form.cleaned_data)
         return redirect(request.path + "?received=1")
     return render(request, "public/team_request.html", {
-        "public_site": public_site_payload(site), "show_name": show.name, "show_slug": show_slug,
-        "form": form, "received": request.method == "GET" and request.GET.get("received") == "1",
+        **context, "form": form, "received": request.method == "GET" and request.GET.get("received") == "1",
     })
 
 

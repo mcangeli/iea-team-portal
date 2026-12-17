@@ -284,7 +284,10 @@ class V250HostShowOperationsTests(TestCase):
         publication = PublicShowPublication.objects.create(show=show, slug="fall", is_published=True)
         url = reverse("team_request", args=["oak", "fall"])
         detail = reverse("public_show_detail", args=["oak", "fall"])
-        self.assertEqual(self.client.get(url).status_code, 404)
+        closed = self.client.get(url)
+        self.assertContains(closed, "Team registration is currently closed")
+        self.assertContains(closed, detail)
+        self.assertNotContains(closed, "Send request")
         horse = Horse.objects.create(team=self.team, name="Copper", notes="private stable notes")
         assignment = show.horse_assignments.create(horse=horse)
         course = show.courses.create(title="Open fences", course_file="course_files/example.pdf")
@@ -314,6 +317,11 @@ class V250HostShowOperationsTests(TestCase):
             self.assertIn("attachment", response["Content-Disposition"])
         private = show.courses.create(title="Private", course_file="course_files/private.pdf")
         self.assertEqual(self.client.get(reverse("course_download", args=["oak", "fall", private.pk])).status_code, 404)
+        show.status = Show.Status.COMPLETE
+        show.save()
+        closed = self.client.post(url, dict(data, stalls=5))
+        self.assertContains(closed, "Team registration is currently closed")
+        self.assertEqual(show.team_requests.count(), 1)
         publication.is_published = False
         publication.save()
         self.assertEqual(self.client.post(url, data).status_code, 404)

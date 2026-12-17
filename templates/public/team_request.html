@@ -11,7 +11,10 @@
 <section class="team-form">
 <a href="{% url 'public_show_detail' public_site.slug show_slug %}">← {{ show_name }}</a>
 <h1>Team horses and stalls</h1>
-{% if received %}<p>Request received. The host will review availability and confirm stalls separately.</p>
+{% if closed %}
+<p>Team registration is currently closed for {{ show_name }}.</p>
+<p>Visit the show page for updates, or contact the host if you need help with a request.</p>
+{% elif received %}<p>Request received. The host will review availability and confirm stalls separately.</p>
 {% else %}
 <p>Only show staff can see your submission. Enter zero if you need no stalls.</p>
 <form method="post">{% csrf_token %}{{ form.as_p }}<button>Send request</button></form>
