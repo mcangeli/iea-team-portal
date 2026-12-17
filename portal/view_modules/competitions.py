@@ -320,7 +320,7 @@ def show_class_delete(request, class_pk):
 def show_entry_create(request, show_pk):
     _require_manage(request.user); team = _team(request.user); show = get_object_or_404(Show, pk=show_pk, team=team)
     _ensure_season_open(show.season)
-    form = ShowEntryForm(request.POST or None, show=show, team=team)
+    form = ShowEntryForm(request.POST or None, show=show, team=team, initial={"status": ShowEntry.Status.ENTERED})
     if form.is_valid():
         entry = form.save(commit=False)
         if entry.show_class.show_id != show.id or not entry.iea_participant_id or entry.iea_participant.team_id != team.id: raise PermissionDenied

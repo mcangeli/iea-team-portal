@@ -10,7 +10,10 @@ from .visiting_horses import review_horse, visiting_coggins
 
 from .barn_hoofprint import barn_hoofprint
 
+from .team_rides import team_rides
+
 urlpatterns = [
+    path("shows/<int:show_pk>/team-rides/", team_rides, name="team_rides"),
     path("shows/<int:show_pk>/host/requests/<int:request_pk>/hoofprint.pdf", barn_hoofprint, name="barn_hoofprint"),
     path("shows/<int:show_pk>/host/offers/<int:offer_pk>/coggins/", visiting_coggins, name="visiting_coggins"),
     path("shows/<int:show_pk>/host/offers/<int:offer_pk>/", review_horse, name="review_horse"),

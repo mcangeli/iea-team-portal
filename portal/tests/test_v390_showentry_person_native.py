@@ -143,3 +143,35 @@ class V390ShowEntryPersonNativeTests(TestCase):
         self.assertContains(response, self.person.display_name)
         self.assertContains(response, 'name="iea_participant"')
         self.assertNotContains(response, 'name="rider"')
+
+    def test_team_rides_and_grid_demand(self):
+        self.show.financial_role = Show.FinancialRole.HOSTING_ATTENDING
+        self.show.save()
+        planned = ShowEntry.objects.create(show_class=self.show_class, iea_participant=self.participant)
+        visitor = self.show.visiting_registrations.create(barn="Oak", team_name="Oak", rider_name="Guest", iea_number="7")
+        visitor.classes.add(self.show_class)
+        grid = reverse("horse_grid", args=[self.show.pk])
+        url = reverse("team_rides", args=[self.show.pk])
+        self.assertEqual(self.client.get(grid).context["classes"][0].demand, 2)
+        self.assertContains(self.client.get(url), "Confirm all planned rides (1)")
+        self.client.post(url, {"action": "confirm"})
+        planned.refresh_from_db()
+        self.assertEqual(planned.status, ShowEntry.Status.ENTERED)
+        self.assertEqual(self.client.get(grid).context["classes"][0].demand, 2)
+        planned.status = ShowEntry.Status.SCRATCHED
+        planned.save()
+        self.assertEqual(self.client.get(grid).context["classes"][0].demand, 1)
+        rides = []
+        for code in ["H3", "H4"]:
+            sc = self.season.season_classes.create(name=code, class_code=code)
+            self.membership.classes.add(sc)
+            column = self.show.classes.create(name=code, season_class=sc, class_number=code)
+            rides.append(f"{self.participant.pk}-{column.pk}")
+        self.client.post(url, {"rides": rides + ["999-999"]})
+        self.assertEqual(ShowEntry.objects.count(), 1)
+        for _ in range(2):
+            self.assertEqual(self.client.post(url, {"rides": rides}).status_code, 302)
+        self.assertEqual(ShowEntry.objects.filter(status="entered").count(), 2)
+        self.assertEqual(ShowEntry.objects.filter(status="scratched").count(), 1)
+        single = self.client.get(reverse("show_entry_create", args=[self.show.pk]))
+        self.assertEqual(single.context["form"]["status"].value(), "entered")

@@ -10,7 +10,7 @@
     <h1>{{ show.name }}</h1>
     <p>{{ show.show_date|date:"F j, Y" }}{% if show.venue %} · {{ show.venue }}{% endif %}</p>
   </div>
-  <div class="host-primary">
+  <div class="host-primary">{% if can_manage %}{% if show.competition_level == 'regular' %}<a class="btn" href="{% url 'team_rides' show.pk %}">Team rides</a>{% endif %}{% endif %}
     {% if can_manage_host_show %}<a class="btn" href="{% url 'visiting_entries' show.pk %}">Visiting rider entries</a>
     <a class="btn" href="{% url 'horse_grid' show.pk %}">Horse grid &amp; team requests</a>{% endif %}
     <a class="btn" href="{% url 'host_command_center' show.pk %}">Show-Day Command Center</a>

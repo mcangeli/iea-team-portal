@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Team rides · {{ show.name }}{% endblock %}
+{% block content %}
+{% load static %}<link rel="stylesheet" href="{% static 'css/host-tools.css' %}">
+<nav class="host-links"><a href="{% url 'show_detail' show.pk %}">← {{ show.name }}</a>
+{% if show.financial_role == "hosting_attending" %}<a href="{% url 'horse_grid' show.pk %}">Horse grid</a>{% endif %}
+<a href="{% url 'show_entry_create' show.pk %}">Single entry</a></nav>
+<header class="host-heading"><div class="eyebrow">{{ show.team.name }}</div><h1>Team rides</h1>
+<p>Select classes for any number of riders. New rides save as Entered. Click an existing ride to edit or scratch it.</p></header>
+{% if planned %}<form method="post">{% csrf_token %}
+<button class="btn secondary" name="action" value="confirm">Confirm all planned rides ({{ planned }})</button></form>{% endif %}
+<form method="post" class="content-section">{% csrf_token %}
+{% for person,choices in rows %}
+<fieldset class="ride-row"><legend>{{ person.person }}</legend>
+{% for c,entry,key,warmup in choices %}
+{% if entry %}<a href="{% url 'show_entry_edit' entry.pk %}">{{ c.class_number|default:c.display_name }} · {{ entry.get_status_display }}</a>
+{% else %}<label title="{{ c.display_name }}"><input type="checkbox" name="rides" value="{{ key }}" {% if key in selected %}checked{% endif %}> {{ c.class_number|default:c.display_name }}{% if warmup %} warm-up{% endif %}</label>{% endif %}
+{% empty %}No matching classes on this show.{% endfor %}
+</fieldset>
+{% empty %}<p>No active riders on this season’s roster.</p>{% endfor %}
+<div class="ride-save"><button class="btn">Save selected rides</button></div>
+</form>
+{% endblock %}

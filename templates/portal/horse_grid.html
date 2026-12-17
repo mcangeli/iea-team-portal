@@ -29,11 +29,11 @@
 }
 </style>
 <nav><a href="{% url 'host_show_workspace' show.pk %}">← Host workspace</a> · <a href="{% url 'visiting_entries' show.pk %}">Visiting entries</a></nav>
-<div class="host-links">{% if can_manage %}<a class="btn secondary" href="{% url 'show_class_create' show.pk %}">Add class</a><a class="btn secondary" href="{% url 'show_horses' show.pk %}">Manage horses</a>{% endif %}</div>
+<div class="host-links">{% if can_manage %}{% if show.competition_level == 'regular' %}<a class="btn" href="{% url 'team_rides' show.pk %}">Team rides</a>{% endif %}<a class="btn secondary" href="{% url 'show_class_create' show.pk %}">Add class</a><a class="btn secondary" href="{% url 'show_horses' show.pk %}">Manage horses</a>{% endif %}</div>
 <section id="print-grid">
 <h1>{{ show.name }} · Horse use</h1>
 <p>{{ show.show_date }} · X scheduled · A alternate · ! outside assigned classes</p>
-<p class="grid-screen">Save each horse’s row before printing. Demand includes entered host rides and visiting entries.</p>
+<p class="grid-screen">Save each horse’s row before printing. Rides needed includes planned and entered home rides plus visiting entries. Scratches are excluded.</p>
 <button class="btn grid-screen" onclick="window.print()">Print saved grid</button>
 <div class="grid-scroll grid-screen">
 <table class="use-grid">

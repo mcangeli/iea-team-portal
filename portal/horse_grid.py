@@ -46,7 +46,7 @@ def horse_grid(request, show_pk):
     settings = GuestSettingsForm(show) if _can_manage(request.user) else None
     classes = list(show.classes.select_related("season_class").annotate(
         visitors=Count("visiting_registrations", distinct=True),
-        entered=Count("entries", filter=Q(entries__status=ShowEntry.Status.ENTERED), distinct=True),
+        home_rides=Count("entries", filter=Q(entries__status__in=[ShowEntry.Status.PLANNED, ShowEntry.Status.ENTERED]), distinct=True),
     ).order_by("sort_order", "class_number", "pk"))
     horses = available_horses(show).prefetch_related("grid_marks", "show_classes")
     if request.method == "POST":
@@ -89,7 +89,7 @@ def horse_grid(request, show_pk):
         counts = Counter(marks.values())
         rows.append((horse, cells, counts["X"], counts["A"], counts["X"] + counts["A"]))
     for column in classes:
-        column.demand = column.visitors + column.entered
+        column.demand = column.visitors + column.home_rides
         column.scheduled = totals[column.pk]["X"]
         column.alternates = totals[column.pk]["A"]
         column.shortage = column.demand - column.scheduled
