@@ -456,3 +456,28 @@ class V250HostShowOperationsTests(TestCase):
         self.assertEqual(assignment.horse.home_barn, "Field")
         self.assertEqual(build_hoofprint_payload(show)["horses"][0]["weight_restriction"], "135 max")
         self.assertEqual(len(self.client.get(reverse("horse_grid", args=[show.pk])).context["rows"]), 1)
+
+    def test_grid_batch_is_atomic_and_scoped(self):
+        import json
+        from portal.model_modules.horses import Horse
+        self.client.force_login(self.manager)
+        show = self.hosted_show
+        url = reverse("horse_grid", args=[show.pk])
+        flat = show.classes.create(name="Flat")
+        first, second = [show.horse_assignments.create(horse=Horse.objects.create(team=self.team, name=name))
+                         for name in ("Bay", "Pony")]
+        one, two = [f"{a.pk}:{flat.pk}" for a in (first, second)]
+
+        def submit(changes):
+            return self.client.post(url, {"action": "grid", "changes": json.dumps(changes)})
+
+        initial = {one: ["", "X"], two: ["", "A"]}
+        self.assertEqual(submit(initial).status_code, 200)
+        self.assertEqual(submit(initial).status_code, 200)
+        self.assertEqual(submit({one: ["X", ""], two: ["", "X"]}).status_code, 409)
+        self.assertEqual(submit({one: ["X", ""], "999:999": ["", "X"]}).status_code, 400)
+        self.assertEqual(first.grid_marks.get().mark, "X")
+        self.assertEqual(second.grid_marks.get().mark, "A")
+        self.assertEqual(submit({one: ["X", ""], two: ["A", "X"]}).status_code, 200)
+        self.assertFalse(first.grid_marks.exists())
+        self.assertEqual(second.grid_marks.get().mark, "X")

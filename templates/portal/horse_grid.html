@@ -3,6 +3,9 @@
 {% block content %}
 {% load static %}<link rel="stylesheet" href="{% static 'css/host-tools.css' %}">
 <style>
+.grid-toolbar {display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;position:sticky;top:0;z-index:3;background:var(--bg,#f4f1ea);padding:.7rem 0}
+.grid-toolbar button:disabled {opacity:.55;cursor:default}
+.use-grid select.modified {outline:2px solid #b77b17}
 .grid-scroll {overflow:auto}
 .use-grid {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .use-grid :is(th,td) {padding:.45rem;text-align:center;border:1px solid #b8c8c3}
@@ -33,13 +36,20 @@
 <section id="print-grid">
 <h1>{{ show.name }} · Horse use</h1>
 <p>{{ show.show_date }} · X scheduled · A alternate · ! outside assigned classes</p>
-<p class="grid-screen">Save each horse’s row before printing. Rides needed includes planned and entered home rides plus visiting entries. Scratches are excluded.</p>
-<button class="btn grid-screen" onclick="window.print()">Print saved grid</button>
+<p class="grid-screen">Ride totals include planned and entered home rides plus visiting entries. Scratches are excluded.</p>
+<form method="post" id="grid-editor" class="grid-screen">
+{% csrf_token %}
+<div class="grid-toolbar">
+<button class="btn" id="save-grid" disabled>Save grid changes</button>
+<button class="btn secondary" id="print-saved" type="button" onclick="window.print()">Print saved grid</button>
+<span role="status" id="grid-status"></span>
+</div>
+<noscript>Enable JavaScript to save grid changes.</noscript>
 <div class="grid-scroll grid-screen">
 <table class="use-grid">
 <thead><tr><th>Horse</th><th>Height / size</th><th>Rider limits</th><th>Crop / spur / change</th>
 {% for c in classes %}<th title="{{ c.display_name }}">{{ c.class_number|default:c.display_name }}</th>{% endfor %}
-<th>X</th><th>A</th><th>Total</th><th class="grid-screen">Edit</th></tr>
+<th>X</th><th>A</th><th>Total</th></tr>
 <tr><th colspan="4">Rides needed</th>{% for c in classes %}<th>{{ c.demand }}</th>{% endfor %}<th colspan="3"></th></tr>
 </thead>
 <tbody>
@@ -50,17 +60,70 @@
 <td>{{ a.effective_crop_preference }} / {{ a.effective_spur_preference }} / {{ a.effective_lead_change }}</td>
 {% for c,mark,warning in cells %}
 <td {% if warning %}class="review"{% endif %}>
-<input form="row{{ a.pk }}" type="hidden" name="old_{{ c.pk }}" value="{{ mark }}">
-<select class="grid-screen" aria-label="{{ a.horse.display_name }} {{ c.display_name }}" form="row{{ a.pk }}" name="class_{{ c.pk }}">
+<select class="grid-screen" aria-label="{{ a.horse.display_name }} {{ c.display_name }}" data-cell="{{ a.pk }}:{{ c.pk }}" data-original="{{ mark }}">
 <option value="">–</option><option {% if mark == "X" %}selected{% endif %}>X</option><option {% if mark == "A" %}selected{% endif %}>A</option>
 </select><span class="grid-print">{{ mark }}</span>{% if warning %}!{% endif %}</td>
 {% endfor %}
 <td>{{ x }}</td><td>{{ alt }}</td><td>{{ total }}</td>
-<td class="grid-screen"><form method="post" id="row{{ a.pk }}">{% csrf_token %}<input type="hidden" name="assignment" value="{{ a.pk }}"><button class="btn">Save</button></form></td></tr>
+</tr>
 {% empty %}<tr><td colspan="4">Assign available horses to this show to start the grid.</td></tr>{% endfor %}
 <tr><th colspan="4">Scheduled / alternates</th>{% for c in classes %}<td>{{ c.scheduled }} / {{ c.alternates }}</td>{% endfor %}</tr>
 <tr><th colspan="4">Coverage</th>{% for c in classes %}<td {% if c.shortage %}class="review"{% endif %}>{% if c.shortage > 0 %}Short {{ c.shortage }}{% elif c.shortage < 0 %}Extra {% widthratio c.shortage -1 1 %}{% else %}OK{% endif %}</td>{% endfor %}</tr>
 </tbody></table></div>
+</form>
+<script>
+(() => {
+  const editor = document.getElementById("grid-editor");
+  const save = document.getElementById("save-grid");
+  const print = document.getElementById("print-saved");
+  const status = document.getElementById("grid-status");
+  const changes = new Map();
+  let saving = false;
+  editor.addEventListener("change", event => {
+    const input = event.target;
+    const {cell, original} = input.dataset;
+    if (!cell) return;
+    if (input.value === original) changes.delete(cell);
+    else changes.set(cell, [original, input.value]);
+    input.classList.toggle("modified", changes.has(cell));
+    save.disabled = changes.size === 0;
+    print.disabled = changes.size > 0;
+    status.textContent = changes.size ? changes.size + " unsaved · totals refresh after saving" : "";
+  });
+  window.addEventListener("beforeunload", event => {
+    if (changes.size) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+  editor.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (saving || !changes.size) return;
+    saving = true;
+    save.disabled = true;
+    editor.querySelectorAll("select").forEach(input => input.disabled = true);
+    status.textContent = "Saving…";
+    const body = new FormData(editor);
+    body.set("action", "grid");
+    body.set("changes", JSON.stringify(Object.fromEntries(changes)));
+    try {
+      const response = await fetch(editor.action, {method: "POST", body});
+      const result = await response.json();
+      if (response.ok && result.saved) {
+        changes.clear();
+        window.location.reload();
+        return;
+      }
+      status.textContent = result.error || "Unable to save. Try again.";
+    } catch {
+      status.textContent = "Could not confirm the save. Check your connection and try again.";
+    }
+    editor.querySelectorAll("select").forEach(input => input.disabled = false);
+    saving = false;
+    save.disabled = false;
+  });
+})();
+</script>
 {% for group,chunk in print_groups %}
 <div class="grid-print print-sheet">
 <table class="use-grid"><colgroup><col style="width:14%"><col style="width:7%"><col style="width:12%"><col style="width:21%">{% for c in group %}<col>{% endfor %}<col span="3" style="width:4%"></colgroup><thead><tr><th colspan="4">{{ show.name }} · {{ show.show_date }}</th><th colspan="{{ group|length }}">Class coverage</th><th colspan="3">Daily trips</th></tr><tr><th>Horse</th><th>Height / size</th><th>Limits</th><th>Crop / spur / change</th>

@@ -1,3 +1,4 @@
+import json
 from collections import Counter
 
 from django import forms
@@ -5,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import FileResponse, Http404, HttpResponseBadRequest
+from django.http import FileResponse, Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -35,6 +36,47 @@ class GuestSettingsForm(forms.ModelForm):
         self.fields["public_courses"].queryset = show.courses.filter(active=True).exclude(course_file="")
 
 
+def save_grid_changes(data, horses, classes):
+    # Called after locking the show. Compare only edited cells so independent edits can merge.
+    try:
+        changes = json.loads(data)
+    except (ValueError, TypeError, RecursionError):
+        return JsonResponse({"error": "Invalid grid changes."}, status=400)
+    if not isinstance(changes, dict) or not changes:
+        return JsonResponse({"error": "Select a grid change first."}, status=400)
+    remove = []
+    create = []
+    for horse in horses.select_for_update(of=("self",)):
+        current = {mark.show_class_id: mark for mark in horse.grid_marks.all()}
+        for column in classes:
+            key = f"{horse.pk}:{column.pk}"
+            if key not in changes:
+                continue
+            pair = changes.pop(key)
+            if not isinstance(pair, list) or len(pair) != 2 or any(v not in ("", "X", "A") for v in pair):
+                return JsonResponse({"error": "Invalid horse grid mark."}, status=400)
+            old, new = pair
+            mark = current.get(column.pk)
+            saved = mark.mark if mark else ""
+            if saved == new:
+                continue
+            if saved != old:
+                label = column.class_number or column.display_name
+                return JsonResponse({"error": (
+                    f"{horse.horse.display_name} · {label} changed elsewhere. "
+                    "Nothing saved. Revert that cell to its original value or reload the grid."
+                )}, status=409)
+            if mark:
+                remove.append(mark.pk)
+            if new:
+                create.append(HorseGridMark(assignment=horse, show_class=column, mark=new))
+    if changes:
+        return JsonResponse({"error": "A horse or class is unavailable. Reload the grid."}, status=400)
+    HorseGridMark.objects.filter(pk__in=remove).delete()
+    HorseGridMark.objects.bulk_create(create)
+    return JsonResponse({"saved": True})
+
+
 @login_required
 @transaction.atomic
 def horse_grid(request, show_pk):
@@ -50,6 +92,8 @@ def horse_grid(request, show_pk):
     ).order_by("sort_order", "class_number", "pk"))
     horses = available_horses(show).prefetch_related("grid_marks", "show_classes")
     if request.method == "POST":
+        if request.POST.get("action") == "grid":
+            return save_grid_changes(request.POST.get("changes"), horses, classes)
         if request.POST.get("action") == "publish":
             if settings is None:
                 raise PermissionDenied
