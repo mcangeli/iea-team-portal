@@ -1,0 +1,20 @@
+{% extends "public/base.html" %}
+{% block title %}Team requests · {{ show_name }}{% endblock %}
+{% block head_extra %}
+<style>
+.team-form {max-width:38rem;margin:2rem auto;padding:1.5rem;background:white;color:#193532}
+.team-form input,.team-form textarea {display:block;width:100%;padding:.65rem;border:1px solid #849a94;border-radius:5px;box-sizing:border-box;font:inherit}
+.team-form button {padding:.8rem 1.4rem;background:#163c36;color:white;border:0;border-radius:5px;font:inherit}
+</style>
+{% endblock %}
+{% block content %}
+<section class="team-form">
+<a href="{% url 'public_show_detail' public_site.slug show_slug %}">← {{ show_name }}</a>
+<h1>Team horses and stalls</h1>
+{% if received %}<p>Request received. The host will review availability and confirm stalls separately.</p>
+{% else %}
+<p>Only show staff can see your submission. Enter zero if you need no stalls.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button>Send request</button></form>
+{% endif %}
+</section>
+{% endblock %}

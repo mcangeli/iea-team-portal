@@ -111,6 +111,9 @@ def public_live_board(request, site_slug):
     return redirect("public_schedule", site_slug=site.slug)
 
 
+from portal.horse_grid import guest_info
+
+
 def public_show_detail(request, site_slug, show_slug):
     site = get_public_site(site_slug)
     publication = get_public_show(site, show_slug)
@@ -120,6 +123,7 @@ def public_show_detail(request, site_slug, show_slug):
         {
             "public_site": public_site_payload(site),
             "public_show": public_show_payload(publication),
+            "guest": guest_info(publication.show),
             "public_class_schedule": public_show_schedule_payload(publication),
             "public_results": public_show_results_payload(publication),
         },

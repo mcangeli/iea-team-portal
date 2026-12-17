@@ -1,0 +1,151 @@
+from collections import Counter
+
+from django import forms
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import FileResponse, Http404, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+
+from .host_show_views import _host_show, _can_manage_host_show
+from .models import HorseGridMark, Show, ShowEntry, ShowGuestSettings, VisitingTeamRequest
+from .publication import get_public_show, get_public_site, public_site_payload
+from .view_modules.common import _can_manage
+
+
+def available_horses(show):
+    return show.horse_assignments.filter(available=True, horse__team=show.team).select_related("horse")
+
+
+class GuestSettingsForm(forms.ModelForm):
+    class Meta:
+        model = ShowGuestSettings
+        fields = ["accept_requests", "public_horses", "public_courses"]
+        widgets = {"public_horses": forms.CheckboxSelectMultiple, "public_courses": forms.CheckboxSelectMultiple}
+        labels = {"accept_requests": "Open team requests until the entry deadline",
+                  "public_horses": "Publish horse names", "public_courses": "Publish course files for download"}
+
+    def __init__(self, show, data=None):
+        super().__init__(data, instance=getattr(show, "guest_settings", ShowGuestSettings(show=show)))
+        self.fields["public_horses"].queryset = available_horses(show)
+        self.fields["public_courses"].queryset = show.courses.filter(active=True).exclude(course_file="")
+
+
+@login_required
+@transaction.atomic
+def horse_grid(request, show_pk):
+    show = _host_show(request, show_pk)
+    if request.method == "POST":
+        show = Show.objects.select_for_update().get(pk=show.pk, team=show.team, financial_role=show.financial_role)
+    if not _can_manage_host_show(request.user, show):
+        raise PermissionDenied
+    settings = GuestSettingsForm(show) if _can_manage(request.user) else None
+    classes = list(show.classes.select_related("season_class").annotate(
+        visitors=Count("visiting_registrations", distinct=True),
+        entered=Count("entries", filter=Q(entries__status=ShowEntry.Status.ENTERED), distinct=True),
+    ).order_by("sort_order", "class_number", "pk"))
+    horses = available_horses(show).prefetch_related("grid_marks", "show_classes")
+    if request.method == "POST":
+        if request.POST.get("action") == "publish":
+            if settings is None:
+                raise PermissionDenied
+            settings = GuestSettingsForm(show, request.POST)
+            if settings.is_valid():
+                settings.save()
+                return redirect("horse_grid", show.pk)
+        else:
+            try:
+                assignment_id = int(request.POST.get("assignment", ""))
+            except ValueError:
+                return HttpResponseBadRequest("Select a horse.")
+            assignment = get_object_or_404(horses, pk=assignment_id)
+            marks = {c.pk: request.POST.get(f"class_{c.pk}") for c in classes}
+            if any(value not in ("", "X", "A") for value in marks.values()):
+                return HttpResponseBadRequest("Incomplete grid row. Reload the page.")
+            current = {m.show_class_id: m.mark for m in assignment.grid_marks.all()}
+            if any(request.POST.get(f"old_{key}") != current.get(key, "") for key in marks):
+                return HttpResponseBadRequest("This row changed. Reload before saving.")
+            assignment.grid_marks.all().delete()
+            HorseGridMark.objects.bulk_create([
+                HorseGridMark(assignment=assignment, show_class_id=key, mark=value)
+                for key, value in marks.items() if value
+            ])
+            return redirect("horse_grid", show.pk)
+
+    totals = {c.pk: Counter() for c in classes}
+    rows = []
+    for horse in horses:
+        marks = {m.show_class_id: m.mark for m in horse.grid_marks.all()}
+        assigned = {c.pk for c in horse.show_classes.all()}
+        cells = []
+        for column in classes:
+            mark = marks.get(column.pk, "")
+            totals[column.pk][mark] += 1
+            cells.append((column, mark, bool(mark and assigned and column.pk not in assigned)))
+        counts = Counter(marks.values())
+        rows.append((horse, cells, counts["X"], counts["A"], counts["X"] + counts["A"]))
+    for column in classes:
+        column.demand = column.visitors + column.entered
+        column.scheduled = totals[column.pk]["X"]
+        column.alternates = totals[column.pk]["A"]
+        column.shortage = column.demand - column.scheduled
+    return render(request, "portal/horse_grid.html", {
+        "show": show, "classes": classes, "rows": rows, "settings_form": settings,
+        "requests": show.team_requests.order_by("-submitted"),
+    })
+
+
+def guest_info(show):
+    settings = getattr(show, "guest_settings", None)
+    if not settings or show.financial_role != Show.FinancialRole.HOSTING_ATTENDING:
+        return {}
+    return {
+        "open": settings.accept_requests and show.status not in (Show.Status.COMPLETE, Show.Status.CANCELLED)
+                and timezone.localdate() <= (show.entry_deadline or show.show_date),
+        "horses": [a.horse.display_name for a in available_horses(show).filter(pk__in=settings.public_horses.all())],
+        "courses": settings.public_courses.filter(show=show, active=True).exclude(course_file="").values("pk", "title"),
+    }
+
+
+class TeamRequestForm(forms.ModelForm):
+    class Meta:
+        model = VisitingTeamRequest
+        fields = ["barn", "team", "coach", "email", "stalls", "horses"]
+        labels = {"stalls": "Stalls requested", "horses": "Horses offered"}
+
+
+@never_cache
+def team_request(request, site_slug, show_slug):
+    site = get_public_site(site_slug)
+    show = get_public_show(site, show_slug).show
+    if not guest_info(show).get("open"):
+        raise Http404
+    form = TeamRequestForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            locked = Show.objects.select_for_update().get(pk=show.pk)
+            if not guest_info(locked).get("open"):
+                raise Http404
+            VisitingTeamRequest.objects.get_or_create(show=locked, **form.cleaned_data)
+        return redirect(request.path + "?received=1")
+    return render(request, "public/team_request.html", {
+        "public_site": public_site_payload(site), "show_name": show.name, "show_slug": show_slug,
+        "form": form, "received": request.method == "GET" and request.GET.get("received") == "1",
+    })
+
+
+@never_cache
+def course_download(request, site_slug, show_slug, pk):
+    show = get_public_show(get_public_site(site_slug), show_slug).show
+    if not guest_info(show).get("courses", []):
+        raise Http404
+    course = get_object_or_404(show.guest_settings.public_courses, pk=pk, show=show, active=True)
+    if not course.course_file:
+        raise Http404
+    try:
+        return FileResponse(course.course_file.open("rb"), as_attachment=True, content_type="application/octet-stream")
+    except FileNotFoundError:
+        raise Http404

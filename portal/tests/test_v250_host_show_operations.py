@@ -249,3 +249,72 @@ class V250HostShowOperationsTests(TestCase):
                                                iea_number="123", classes=[foreign.pk]))
         self.assertIn("classes", response.context["form"].errors)
         self.assertFalse(self.hosted_show.visiting_registrations.exists())
+
+    def test_grid_counts_scratch_and_stale_save(self):
+        from portal.model_modules.horses import Horse
+        self.client.force_login(self.manager)
+        show = self.hosted_show
+        url = reverse("horse_grid", args=[show.pk])
+        flat = show.classes.create(name="Flat")
+        fences = show.classes.create(name="Fences")
+        rider = show.visiting_registrations.create(barn="Oak", team_name="Oak", rider_name="Sam", iea_number="123")
+        rider.classes.add(flat, fences)
+        horse = Horse.objects.create(team=self.team, name="Copper")
+        assignment = show.horse_assignments.create(horse=horse)
+        data = {"assignment": assignment.pk, f"class_{flat.pk}": "X", f"class_{fences.pk}": "A",
+                f"old_{flat.pk}": "", f"old_{fences.pk}": ""}
+        response = self.client.post(url, data, follow=True)
+        self.assertContains(response, "Short 1")
+        self.assertEqual(response.context["rows"][0][-3:], (1, 1, 2))
+        self.assertEqual(self.client.post(url, data).status_code, 400)
+        rider.classes.remove(flat)
+        self.assertContains(self.client.get(url), "Extra 1")
+        self.assertEqual(assignment.grid_marks.count(), 2)
+        self.client.force_login(self.parent)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_guest_submission_and_publication(self):
+        from portal.model_modules.public_site import PublicSiteProfile, PublicShowPublication
+        from portal.model_modules.horses import Horse
+        from django.utils import timezone
+        show = self.hosted_show
+        show.entry_deadline = timezone.localdate()
+        show.save()
+        PublicSiteProfile.objects.create(team=self.team, slug="oak", enabled=True)
+        publication = PublicShowPublication.objects.create(show=show, slug="fall", is_published=True)
+        url = reverse("team_request", args=["oak", "fall"])
+        detail = reverse("public_show_detail", args=["oak", "fall"])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        horse = Horse.objects.create(team=self.team, name="Copper", notes="private stable notes")
+        assignment = show.horse_assignments.create(horse=horse)
+        course = show.courses.create(title="Open fences", course_file="course_files/example.pdf")
+        self.client.force_login(self.coach)
+        grid = reverse("horse_grid", args=[show.pk])
+        self.assertEqual(self.client.post(grid, {"action": "publish", "accept_requests": "on",
+                         "public_horses": [assignment.pk], "public_courses": [course.pk]}).status_code, 302)
+        self.client.logout()
+        self.assertContains(self.client.get(url), "Stalls requested")
+        data = dict(barn="Field", team="Blue", coach="Terry", email="guest@example.com", stalls=2, horses="Pony")
+        self.assertContains(self.client.post(url, data, follow=True), "Request received")
+        self.client.post(url, data)
+        self.assertEqual(show.team_requests.count(), 1)
+        page = self.client.get(detail)
+        self.assertContains(page, "Copper")
+        self.assertContains(page, "Download Open fences")
+        self.assertNotContains(page, "guest@example.com")
+        self.assertNotContains(page, "private stable notes")
+        from unittest.mock import patch
+        from io import BytesIO
+        from portal.course_models import ShowCourse
+        storage = ShowCourse._meta.get_field("course_file").storage
+        download = reverse("course_download", args=["oak", "fall", course.pk])
+        with patch.object(storage, "open", return_value=BytesIO(b"course design")):
+            response = self.client.get(download)
+            self.assertEqual(b"".join(response.streaming_content), b"course design")
+            self.assertIn("attachment", response["Content-Disposition"])
+        private = show.courses.create(title="Private", course_file="course_files/private.pdf")
+        self.assertEqual(self.client.get(reverse("course_download", args=["oak", "fall", private.pk])).status_code, 404)
+        publication.is_published = False
+        publication.save()
+        self.assertEqual(self.client.post(url, data).status_code, 404)
+        self.assertEqual(self.client.get(reverse("course_download", args=["oak", "fall", course.pk])).status_code, 404)

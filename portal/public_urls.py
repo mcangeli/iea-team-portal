@@ -10,7 +10,11 @@ from portal.view_modules.public_site import (
 )
 
 
+from .horse_grid import course_download, team_request
+
 urlpatterns = [
+    path("public/<slug:site_slug>/shows/<slug:show_slug>/teams/", team_request, name="team_request"),
+    path("public/<slug:site_slug>/shows/<slug:show_slug>/courses/<int:pk>/", course_download, name="course_download"),
     path("public/<slug:site_slug>/", public_site_home, name="public_site_home"),
     path("public/<slug:site_slug>/riders/", public_riders, name="public_riders"),
     path(

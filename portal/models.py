@@ -2233,3 +2233,32 @@ class VisitingRiderRegistration(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["show", "iea_number"], name="unique_visiting_show_member")
         ]
+
+
+class HorseGridMark(models.Model):
+    assignment = models.ForeignKey("HorseShowAssignment", on_delete=models.CASCADE, related_name="grid_marks")
+    show_class = models.ForeignKey(ShowClass, on_delete=models.CASCADE)
+    mark = models.CharField(max_length=1, choices=[("X", "Scheduled"), ("A", "Alternate")])
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["assignment", "show_class"], name="unique_grid_cell")
+        ]
+
+
+class ShowGuestSettings(models.Model):
+    show = models.OneToOneField(Show, on_delete=models.CASCADE, related_name="guest_settings")
+    accept_requests = models.BooleanField(default=False)
+    public_horses = models.ManyToManyField("HorseShowAssignment", blank=True)
+    public_courses = models.ManyToManyField("ShowCourse", blank=True)
+
+
+class VisitingTeamRequest(models.Model):
+    show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="team_requests")
+    barn = models.CharField(max_length=160)
+    team = models.CharField(max_length=160)
+    coach = models.CharField(max_length=160)
+    email = models.EmailField()
+    stalls = models.PositiveSmallIntegerField()
+    horses = models.TextField(max_length=4000, blank=True, help_text="One horse per line, including suitable classes and restrictions.")
+    submitted = models.DateTimeField(auto_now_add=True)

@@ -4,7 +4,10 @@ from . import host_show_family_views, host_show_ops_views, host_show_views
 
 from .visiting_views import visiting_entries
 
+from .horse_grid import horse_grid
+
 urlpatterns = [
+    path("shows/<int:show_pk>/host/grid/", horse_grid, name="horse_grid"),
     path("shows/<int:show_pk>/host/entries/", visiting_entries, name="visiting_entries"),
     path("shows/<int:show_pk>/host/entries/<int:pk>/", visiting_entries, name="edit_visiting_entry"),
     path("dashboard/show-manager/", host_show_views.dashboard_show_manager, name="dashboard_show_manager"),
