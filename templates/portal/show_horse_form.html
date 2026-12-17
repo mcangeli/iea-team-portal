@@ -25,6 +25,10 @@
       {% for field in form %}
       <div class="form-field{% if field.name == 'show_classes' or field.name == 'notes' %} form-span-2{% endif %}">
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {% if field.name == 'show_classes' %}
+        <button type="button" class="btn secondary" id="season-defaults">Use season defaults</button>
+        <p id="default-summary" role="status" class="muted"></p>
+        {% endif %}
         {{ field }}
         {% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}
         {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
@@ -34,4 +38,30 @@
     <div class="actions form-actions"><button class="btn" type="submit">Save show horse</button><a class="btn secondary" href="{% url 'show_horses' show.pk %}">Cancel</a></div>
   </form>
 </section>
+{{ form.season_defaults|json_script:"horse-class-defaults" }}
+<script>
+(() => {
+  const defaults = JSON.parse(document.getElementById("horse-class-defaults").textContent);
+  const horse = document.getElementById("id_horse");
+  const classes = horse.form.querySelectorAll('input[name="show_classes"]');
+  const summary = document.getElementById("default-summary");
+  const reviewed = document.createElement("input");
+  reviewed.type = "hidden";
+  reviewed.name = "classes_reviewed";
+  reviewed.value = "1";
+  horse.form.append(reviewed);
+  function applyDefaults() {
+    const ids = new Set(defaults[horse.value] || []);
+    for (const box of classes) box.checked = ids.has(Number(box.value));
+    summary.textContent = !horse.value ? "Choose a horse first." :
+      ids.size ? ids.size + " eligible classes selected." : "No eligible classes match this show.";
+  }
+  horse.addEventListener("change", applyDefaults);
+  document.getElementById("season-defaults").addEventListener("click", applyDefaults);
+  for (const box of classes) box.addEventListener("change", () => { summary.textContent = ""; });
+  {% if not form.instance.pk and not form.is_bound %}
+  if (horse.value) applyDefaults();
+  {% endif %}
+})();
+</script>
 {% endblock %}

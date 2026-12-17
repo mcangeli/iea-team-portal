@@ -116,3 +116,27 @@ class HorseShowEligibilityTests(TestCase):
         )
         self.assertFalse(form.is_valid())
         self.assertIn("show_classes", form.errors)
+
+    def test_matching_warmups_follow_season_defaults(self):
+        from portal.model_modules.competition_iea import IEASeasonCatalogConfiguration, add_regular_warmups
+        IEASeasonCatalogConfiguration.objects.create(
+            season=self.season, rulebook_season="2026-2027", disciplines=["hunt_seat"],
+        )
+        add_regular_warmups(self.show)
+        profile = self.horse.season_profiles.get()
+        for code in ("H7", "H8", "H13", "H14"):
+            season_class = self.season.season_classes.create(name=code, class_code=code)
+            regular = self.show.classes.create(season_class=season_class, class_number=code)
+            warmup = self.show.classes.get(class_number=code + "x")
+            profile.eligible_classes.set([season_class])
+            form = HorseShowAssignmentForm(self._data([warmup]), show=self.show)
+            self.assertTrue(form.is_valid(), form.errors)
+            self.assertCountEqual(form.season_defaults()[self.horse.pk], [regular.pk, warmup.pk])
+            default = HorseShowAssignmentForm(self._data([]), show=self.show)
+            self.assertTrue(default.is_valid(), default.errors)
+            self.assertCountEqual(default.cleaned_data["show_classes"], [regular, warmup])
+            clear = HorseShowAssignmentForm(dict(self._data([]), classes_reviewed="1"), show=self.show)
+            self.assertTrue(clear.is_valid(), clear.errors)
+            self.assertFalse(clear.cleaned_data["show_classes"])
+            other = self.show.classes.filter(class_number__endswith="x").exclude(pk=warmup.pk).first()
+            self.assertFalse(HorseShowAssignmentForm(self._data([other]), show=self.show).is_valid())

@@ -125,6 +125,9 @@ class HorseSeasonProfileForm(forms.ModelForm):
         self.horse = horse or instance_horse
         if team:
             self.fields["season"].queryset = Season.objects.filter(team=team).order_by("-start_date")
+        self.fields["eligible_classes"].help_text = (
+            "Selecting H7, H8, H13 or H14 also qualifies this horse for the matching x warm-up."
+        )
         self.fields["eligible_classes"].queryset = SeasonClass.objects.none()
         season = None
         if self.is_bound:
@@ -151,6 +154,23 @@ class HorseSeasonProfileForm(forms.ModelForm):
         return classes
 
 
+def eligible_show_ids(profile, offerings):
+    if not profile:
+        return set()
+    eligible = list(profile.eligible_classes.all())
+    ids = {item.pk for item in eligible}
+    codes = {(item.discipline, item.class_code.strip().upper()) for item in eligible if item.class_code}
+    result = set()
+    for item in offerings:
+        if item.season_class_id in ids:
+            result.add(item.pk)
+        elif item.catalog_entry_id and item.catalog_entry.class_family == "warm_up":
+            for code in item.class_number.upper().split("/"):
+                if code.endswith("X") and (item.discipline, code[:-1]) in codes:
+                    result.add(item.pk)
+    return result
+
+
 class HorseShowAssignmentForm(forms.ModelForm):
     class Meta:
         model = HorseShowAssignment
@@ -168,7 +188,7 @@ class HorseShowAssignmentForm(forms.ModelForm):
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
         help_texts = {
-            "show_classes": "Classes normally must match this horse's season eligibility profile.",
+            "show_classes": "Season defaults include matching warm-ups. Adjust the checked classes for this show.",
             "eligibility_override": "Use only when a Coach/Admin intentionally approves an exception.",
         }
 
@@ -179,7 +199,7 @@ class HorseShowAssignmentForm(forms.ModelForm):
         if show:
             assigned_ids = HorseShowAssignment.objects.filter(show=show).exclude(pk=self.instance.pk).values_list("horse_id", flat=True)
             self.fields["horse"].queryset = Horse.objects.filter(team=show.team, active=True).exclude(pk__in=assigned_ids).order_by("name")
-            self.fields["show_classes"].queryset = ShowClass.objects.filter(show=show).select_related("season_class").order_by("sort_order", "class_number", "name")
+            self.fields["show_classes"].queryset = ShowClass.objects.filter(show=show).select_related("season_class", "catalog_entry").order_by("sort_order", "class_number", "name")
         self.fields["crop_preference"].choices = [("", "Use registry default")] + list(Horse.Preference.choices)
         self.fields["spur_preference"].choices = [("", "Use registry default")] + list(Horse.Preference.choices)
         self.fields["lead_change"].choices = [("", "Use registry default")] + list(Horse.LeadChange.choices)
@@ -191,6 +211,13 @@ class HorseShowAssignmentForm(forms.ModelForm):
         horse = self.cleaned_data["horse"]
         if self.show and horse.team_id != self.show.team_id: raise forms.ValidationError("Choose a horse from this team.")
         return horse
+
+    def season_defaults(self):
+        offerings = list(self.fields["show_classes"].queryset)
+        profiles = HorseSeasonProfile.objects.filter(
+            horse__in=self.fields["horse"].queryset, season=self.show.season, active_for_season=True,
+        ).prefetch_related("eligible_classes")
+        return {profile.horse_id: sorted(eligible_show_ids(profile, offerings)) for profile in profiles}
 
     def clean_show_classes(self):
         classes = self.cleaned_data["show_classes"]
@@ -208,8 +235,10 @@ class HorseShowAssignmentForm(forms.ModelForm):
         profile = HorseSeasonProfile.objects.filter(
             horse=horse, season=self.show.season, active_for_season=True,
         ).prefetch_related("eligible_classes").first()
-        eligible_ids = set(profile.eligible_classes.values_list("id", flat=True)) if profile else set()
-        selected_ineligible = [item for item in classes if not item.season_class_id or item.season_class_id not in eligible_ids]
+        eligible_ids = eligible_show_ids(profile, self.fields["show_classes"].queryset)
+        if not self.instance.pk and not classes and "classes_reviewed" not in self.data:
+            cleaned["show_classes"] = self.fields["show_classes"].queryset.filter(pk__in=eligible_ids)
+        selected_ineligible = [item for item in classes if item.pk not in eligible_ids]
 
         if not selected_ineligible:
             if self.allow_eligibility_override:
@@ -230,7 +259,7 @@ class HorseShowAssignmentForm(forms.ModelForm):
         existing_ineligible_ids = set()
         if self.instance and self.instance.pk:
             for item in self.instance.show_classes.select_related("season_class"):
-                if not item.season_class_id or item.season_class_id not in eligible_ids:
+                if item.pk not in eligible_ids:
                     existing_ineligible_ids.add(item.pk)
         newly_ineligible = [item for item in selected_ineligible if item.pk not in existing_ineligible_ids]
         if newly_ineligible:
